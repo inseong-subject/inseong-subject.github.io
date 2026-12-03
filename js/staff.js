@@ -102,7 +102,7 @@
   function doPrint(html) { $('#printArea').innerHTML = html; setTimeout(() => window.print(), 50); }
   function printClass(list, round, M) {
     const today = new Date();
-    doPrint(`<h1>${ST.grade}학년 ${ST.cls}반 선택과목 결과 (${esc(round)})</h1><p>뽑은 날: ${today.getFullYear()}.${today.getMonth() + 1}.${today.getDate()} · 제출 ${list.filter(s => s.sub).length}/${list.length}명 · 밑줄 굵은 글자 = 앞 회차와 바뀐 과목</p>
+    doPrint(`<h1>${ST.grade}학년 ${ST.cls}반 선택과목 결과 (${Core.schoolYear()}학년도 · ${esc(round)})</h1><p>뽑은 날: ${today.getFullYear()}.${today.getMonth() + 1}.${today.getDate()} · 제출 ${list.filter(s => s.sub).length}/${list.length}명 · 밑줄 굵은 글자 = 앞 회차와 바뀐 과목</p>
       <table><thead><tr><th>번호</th><th>이름</th><th>제출 시각</th>${SEM4.map(k => `<th>${Core.semName(k)}</th>`).join('')}<th>확인</th></tr></thead><tbody>${list.map(s => {
         const d = s.sub && s.prev ? Core.diffSems(s.prev.sems, s.sub.sems) : {};
         return `<tr><td>${s.번호}</td><td>${esc(s.이름)}</td><td>${s.sub ? fmtTime(s.sub.at) : '미제출'}</td>${SEM4.map(k => { const plus = new Set((d[k] || {}).plus || []); return `<td>${semList(s.sub && s.sub.sems, k).map(c => plus.has(c) ? `<span class="chg">${esc(c)}</span>` : esc(c)).join(', ') || (s.sub ? esc(fxText(M, k)) : '')}</td>`; }).join('')}<td style="width:14mm"></td></tr>`; }).join('')}</tbody></table>`);
@@ -110,7 +110,7 @@
   function printEach(list, round, M) {
     doPrint(list.filter(s => s.sub).map(s => {
       const cr = M ? Core.credits(M, Core.makeState(M, { openFrom: '2-1', picks: Core.fromSems(s.sub.sems) })) : null;
-      return `<div class="page"><h1>${ST.grade}학년 ${ST.cls}반 ${s.번호}번 ${esc(s.이름)} — 선택과목 (${esc(round)})</h1><p>제출: ${fmtTime(s.sub.at)}${cr ? ` · 교과 이수학점 ${cr.total.got}학점 · 국어·수학·영어 ${cr.basic.got}학점` : ''}</p>
+      return `<div class="page"><h1>${ST.grade}학년 ${ST.cls}반 ${s.번호}번 ${esc(s.이름)} — 선택과목 (${Core.schoolYear()}학년도 · ${esc(round)})</h1><p>제출: ${fmtTime(s.sub.at)}${cr ? ` · 교과 이수학점 ${cr.total.got}학점 · 국어·수학·영어 ${cr.basic.got}학점` : ''}</p>
         <table><thead><tr><th>학기</th><th>고른 과목</th>${cr ? '<th>학점</th>' : ''}</tr></thead><tbody>${SEM4.map(k => `<tr><td>${Core.semName(k)}</td><td>${semList(s.sub.sems, k).map(esc).join(', ') || esc(fxText(M, k))}</td>${cr ? `<td>${cr.sems[k].got}</td>` : ''}</tr>`).join('')}</tbody></table>
         <p style="margin-top:4mm">지금 과목으로 열린 길: ${esc((s.sub.top || '').split('/').join(', ') || '-')}</p><p style="margin-top:10mm">학생 확인: ______________ &nbsp;&nbsp; 보호자 확인: ______________ &nbsp;&nbsp; 담임 확인: ______________</p></div>`;
     }).join('') || '<p>제출한 학생이 없어요.</p>');
@@ -136,7 +136,7 @@
       <div class="row"><button class="pxbtn" type="button" id="pStats">${ic('printer', '#1a1230')} 인쇄</button><button class="pxbtn plain" type="button" id="cStats">CSV로 받기</button></div></section>`;
     bindPicker();
     $('#cStats').onclick = () => download(`${ST.grade}학년_과목별_신청인원.csv`, [['학기', '블록', '고를 과목 수', '과목', '신청 인원', '최소 개설 인원']].concat(M ? M.stages.filter(s => SEM4.includes(s.key)).flatMap(s => s.blocks.flatMap(b => b.items.map(c => [s.name, b.id, b.pick, c, count[s.key + '|' + c] || 0, minN || '']))) : []));
-    $('#pStats').onclick = () => doPrint(`<h1>${ST.grade}학년 과목별 신청 인원</h1><p>제출 ${subs.length}/${list.length}명</p>` + (M ? M.stages.filter(s => SEM4.includes(s.key)).map(s => s.blocks.map(b => `<p><b>${s.name} 블록 ${esc(b.id)}</b> (${b.pick}과목)</p><table><tbody>${b.items.map(c => `<tr><td>${esc(c)}</td><td>${count[s.key + '|' + c] || 0}명</td></tr>`).join('')}</tbody></table>`).join('')).join('') : ''));
+    $('#pStats').onclick = () => doPrint(`<h1>${ST.grade}학년 과목별 신청 인원 (${Core.schoolYear()}학년도)</h1><p>제출 ${subs.length}/${list.length}명</p>` + (M ? M.stages.filter(s => SEM4.includes(s.key)).map(s => s.blocks.map(b => `<p><b>${s.name} 블록 ${esc(b.id)}</b> (${b.pick}과목)</p><table><tbody>${b.items.map(c => `<tr><td>${esc(c)}</td><td>${count[s.key + '|' + c] || 0}명</td></tr>`).join('')}</tbody></table>`).join('')).join('') : ''));
   }
 
   /* ───── 코드 쪽지 ───── */

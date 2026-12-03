@@ -73,6 +73,8 @@ h1{
   --fp:2.8px;--fq:calc(var(--fp)*-1);--f2:calc(var(--fp)*2);
   text-shadow:var(--fp) 0 var(--ink),var(--fq) 0 var(--ink),0 var(--fp) var(--ink),0 var(--fq) var(--ink),var(--fp) var(--fp) var(--ink),var(--fq) var(--fp) var(--ink),var(--fp) var(--fq) var(--ink),var(--fq) var(--fq) var(--ink),0 var(--f2) #6b3b0c,var(--fp) var(--f2) #6b3b0c,var(--fq) var(--f2) #6b3b0c;
 }
+.yr{margin:10px 0 0;line-height:1}
+.yr-tag{display:inline-block;font-family:'Galmuri11',monospace;font-size:16px;color:var(--ink);background:var(--gold);padding:4px 10px;box-shadow:0 -3px 0 0 var(--ink),0 3px 0 0 var(--ink),-3px 0 0 0 var(--ink),3px 0 0 0 var(--ink)}
 .sub{font-family:'Galmuri9',monospace;font-size:18px;color:var(--navy);letter-spacing:3px;margin:10px 0 0;text-wrap:balance}
 .frame{display:inline-block;line-height:0;background:#3d8fe0;margin:8px}
 canvas#scene{display:block;image-rendering:pixelated;image-rendering:crisp-edges;cursor:pointer}
@@ -130,6 +132,7 @@ canvas#scene{display:block;image-rendering:pixelated;image-rendering:crisp-edges
 .tb-brand b{font-weight:400}
 .crest.sm{width:33px;height:31px}
 .tb-me{font-size:14px;color:var(--muted)}
+.tb-yr{font-size:13px;color:var(--gold);border:2px solid var(--gold);padding:1px 6px;margin-left:4px;white-space:nowrap}
 .tb-role{font-size:13px;color:var(--ink);background:var(--gold);padding:2px 8px;margin-left:6px}
 .tb-save{font-size:13px;color:var(--ok-l);min-width:5em}
 .tb-save.err{color:#ffb0a0}
@@ -340,6 +343,7 @@ button.chip{cursor:pointer;min-height:44px}
 @media (orientation:landscape) and (max-height:500px) and (min-width:640px){
   .stage{row-gap:8px;padding-top:max(8px,env(safe-area-inset-top))}
   .sub{display:none}
+  .yr{margin-top:6px}.yr-tag{font-size:13px;padding:2px 8px}
   .dlg{padding:20px 12px 12px;min-height:0;margin-top:18px}
   .pxin{font-size:20px;padding:4px 6px 4px 12px}
   .pxbtn{font-size:15px;padding:8px 12px}

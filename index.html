@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>인성 과목선택 가이드</title>
-<link rel="stylesheet" href="css/style.css?v=7cbc3f43">
+<link rel="stylesheet" href="css/style.css?v=4b7dc5c5">
 </head>
 <body>
 <!-- 모자 화면: 로그인 · 엔딩 -->
 <main class="stage" id="hatScreen" hidden>
   <header class="hhead">
     <div class="brand"><canvas class="crest" id="crest" role="img" aria-label="광주인성고등학교 교표"></canvas><h1 id="title">인성 과목선택 가이드</h1></div>
+    <p class="yr"><span class="yr-tag" data-yr></span></p>
     <p class="sub">INSUNG SUBJECT GUIDE · 2·3학년 선택과목 설계</p>
   </header>
   <div class="scene-wrap">
@@ -43,7 +44,7 @@
 <!-- 게임 화면: 월드맵 · 장비창 · 노선도 · 학점표 -->
 <div id="game" hidden>
   <header class="topbar">
-    <div class="tb-brand"><canvas class="crest sm" id="crest2" aria-hidden="true"></canvas><b>인성 과목선택 가이드</b></div>
+    <div class="tb-brand"><canvas class="crest sm" id="crest2" aria-hidden="true"></canvas><b>인성 과목선택 가이드</b><span class="tb-yr" data-yr></span></div>
     <div class="tb-me" id="me"></div>
     <span class="tb-save" id="saveState" aria-live="polite"></span>
     <button class="tb-btn" type="button" id="logout">나가기</button>
@@ -61,7 +62,7 @@
 <!-- 교사·관리자 화면 -->
 <div id="staff" hidden>
   <header class="topbar">
-    <div class="tb-brand"><canvas class="crest sm" id="crest3" aria-hidden="true"></canvas><b>인성 과목선택 가이드</b><span class="tb-role" id="staffRole"></span></div>
+    <div class="tb-brand"><canvas class="crest sm" id="crest3" aria-hidden="true"></canvas><b>인성 과목선택 가이드</b><span class="tb-yr" data-yr></span><span class="tb-role" id="staffRole"></span></div>
     <button class="tb-btn" type="button" id="staffOut">나가기</button>
   </header>
   <nav class="tabs" id="staffTabs" aria-label="교사 화면 고르기"></nav>
@@ -80,11 +81,11 @@
 
 <script src="js/config.js?v=33d4162d"></script>
 <script src="js/icons.js?v=2600f63a"></script>
-<script src="js/core.js?v=398c8546"></script>
+<script src="js/core.js?v=0b2cfc5b"></script>
 <script src="js/pixel.js?v=83bec46d"></script>
 <script src="js/xlsx.js?v=1ce07bd5"></script>
 <script src="js/api.js?v=b0ca6a54"></script>
-<script src="js/app.js?v=340d1127"></script>
-<script src="js/staff.js?v=3696c498"></script>
+<script src="js/app.js?v=264e8d31"></script>
+<script src="js/staff.js?v=91697f2d"></script>
 </body>
 </html>

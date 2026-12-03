@@ -11,6 +11,10 @@
   const jo = (w, a, b) => w + (batchim(w) ? a : b);
   const fmtTime = iso => { if (!iso) return ''; const d = new Date(iso); if (isNaN(d)) return String(iso); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const App = window.App = { esc, ic, jo, fmtTime, toast, sheet, closeSheet, $ };
+  // 학년도 표시(해마다 저절로 바뀜: core.js schoolYear)
+  const YEAR = Core.schoolYear();
+  document.querySelectorAll('[data-yr]').forEach(e => { e.textContent = `${YEAR}학년도`; });
+  document.title = `인성 과목선택 가이드 · ${YEAR}학년도`;
 
   /* ───────── 공통: 알림·창 ───────── */
   let toastTO = 0;
@@ -226,7 +230,7 @@
         } else {
           await line(`처음부터 하면 끼운 장비를 모두 빼고 목표 학과도 지운다. 정말 처음부터 하겠느냐?${keepNote}`, { g, mode: 'puzzled', wait: false });
           if (await choose(['응, 처음부터', '아니, 돌아가기'], g) === 0) {
-            resetFrom(S.openFrom); G.target = null; G.ri = 0; G.goalSel = null; G.goalRi = null; G.stage = firstOpenStage(); markDirty();
+            resetAll();
             await line('좋다, 다 비웠다. 처음부터 다시 가 보자.', { g, mode: 'idle' });
             break;
           }
@@ -247,6 +251,13 @@
     const i = Core.semIdx(from), n = S.picks.size;
     S.picks = new Set([...S.picks].filter(k => Core.semIdx(k.slice(0, 3)) < i)); Core.prune(M, S);
     return n - S.picks.size;
+  }
+
+  // 처음으로: 끼운 장비를 모두 빼고 목표 학과도 지움 → 뺀 개수
+  function resetAll() {
+    const n = resetFrom(S.openFrom);
+    G.target = null; G.ri = 0; G.goalSel = null; G.goalRi = null; G.stage = firstOpenStage(); markDirty();
+    return n;
   }
 
   async function loadBoot() {
@@ -432,7 +443,8 @@
       ${nextK ? `<a class="pxbtn" href="#/stage/${nextK}">${Core.semName(nextK)} ▶</a>` : `<a class="pxbtn" href="#/ending">${ic('trophy', '#1a1230')} 엔딩 보기 ▶</a>`}</div>`;
     const rk = Core.ranking(M, S).slice(0, 6);
     return `<div class="stage-h"><h2>${s.name} 스테이지</h2>
-      <span class="meter">이 학기 <b>${c.got}</b>/${c.planned}학점 ${bar(c.got, c.planned)}${c.empty ? ` · 빈 칸 ${c.empty}` : ''}</span></div>
+      <span class="meter">이 학기 <b>${c.got}</b>/${c.planned}학점 ${bar(c.got, c.planned)}${c.empty ? ` · 빈 칸 ${c.empty}` : ''}</span>
+      ${G.readonly ? '' : `<button class="pxbtn plain sm" type="button" data-act="restart">처음으로 ↺</button>`}</div>
       ${G.readonly ? '<div class="box info">지금은 고르는 기간이 아니라 둘러보기만 할 수 있어요.</div>' : ''}
       <div class="cols"><div>${body}${nav}</div>
       <aside>
@@ -508,7 +520,24 @@
   $('#view').addEventListener('click', e => {
     const t = e.target.closest('.tile,.fx'); if (t) { openCourse(t.dataset.sem, t.dataset.course); return; }
     const mj = e.target.closest('[data-major]'); if (mj && !mj.closest('.mgrid')) { openMajor(mj.dataset.major); return; }
+    if (e.target.closest('[data-act="restart"]')) confirmRestart();
   });
+  function confirmRestart() {
+    if (G.readonly) return toast('지금은 고르는 기간이 아니에요');
+    const n = S.picks.size, tgt = G.target && M.byId[G.target];
+    sheet(`<h2>${ic('history', '#24407a')} 처음으로 돌아갈까요?</h2>
+      <p>${n ? `끼운 장비 <b>${n}개</b>를 모두 빼고` : '끼운 장비는 없어요.'}${tgt ? ` 목표 학과(${esc(tgt.n)})도 지워요.` : n ? '요.' : ''} ${esc(Core.semName(firstOpenStage()))} 스테이지부터 다시 골라요.</p>
+      ${ME.change ? `<p class="note">${esc(Core.semName(prevSem(ME.openFrom)))}까지 실제로 들은 과목은 그대로예요.</p>` : ''}
+      ${ME.last ? '<p class="note">이미 낸 결과는 다시 내기 전까지 그대로 남아요.</p>' : ''}
+      <div class="acts"><button class="pxbtn red" type="button" data-ok>응, 처음부터</button><button class="pxbtn plain" type="button" data-no>그만두기</button></div>`);
+    $('#sheetBody').onclick = e => {
+      if (e.target.closest('[data-no]')) return closeSheet();
+      if (!e.target.closest('[data-ok]')) return;
+      const k = resetAll(); closeSheet();
+      toast(k ? `장비 ${k}개를 모두 뺐어요. 처음부터 다시 골라 보세요` : '처음부터 다시 골라 보세요');
+      const h = '#/stage/' + G.stage; if (location.hash === h) route(); else location.hash = h;
+    };
+  }
 
   /* ───────── 학과 카드 ───────── */
   function openMajor(id) {

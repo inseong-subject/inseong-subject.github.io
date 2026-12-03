@@ -11,6 +11,8 @@
 
   const SEMS = ['1-1', '1-2', '2-1', '2-2', '3-1', '3-2'];
   const semName = k => `${k[0]}학년 ${k[2]}학기`;
+  // 이 프로그램이 다루는 학년도: 과목 선택은 다음 학년도 것을 고르므로 9월 1일부터는 다음 해, 1~8월은 올해(학년도는 3월에 시작)
+  const schoolYear = (d = new Date()) => d.getFullYear() + (d.getMonth() >= 8 ? 1 : 0);
   const semIdx = k => SEMS.indexOf(k);
   function semKey(v) {
     const s = String(v == null ? '' : v).trim();
@@ -409,7 +411,7 @@
     return { warn, total, sems: cr.sems };
   }
 
-  const Core = { SEMS, semName, semIdx, semKey, BASIC, parseCSV, toObjects, buildModel, makeState, isOpen, blockOf, picksIn, picksOfBlock, semCourses, hadMap, has, preOk, canPick, toggle, prune,
+  const Core = { SEMS, semName, schoolYear, semIdx, semKey, BASIC, parseCSV, toObjects, buildModel, makeState, isOpen, blockOf, picksIn, picksOfBlock, semCourses, hadMap, has, preOk, canPick, toggle, prune,
     fit, best, ranking, ending, routePicks, routeWarnings, credits, creditOf, stageState, emptySlots, toSems, fromSems, diffSems, checkPlan, offered, list };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core;
   else root.Core = Core;
