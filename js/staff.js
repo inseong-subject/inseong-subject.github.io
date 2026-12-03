@@ -71,6 +71,9 @@
     return Core.buildModel(B.data, { year, std: { subjectTotal: +st.교과기준 || 174, basicMax: +st.기초상한 || 81 } });
   }
   const semList = (sems, k) => { const v = sems && sems[k]; return Array.isArray(v) ? v : Core.list(v); };
+  // 고를 칸 없이 지정 과목만 있는 학기(3학년 2학기 등)면 그 과목들 — 빈 칸 대신 보여 줌
+  const fixedOnly = (M, k) => { const s = M && M.st[k]; return s && !s.blocks.length ? s.fixed.map(x => x.c) : []; };
+  const fxText = (M, k) => fixedOnly(M, k).length ? '지정: ' + fixedOnly(M, k).join(', ') : '';
 
   /* ───── 반별 결과 + 인쇄 ───── */
   async function vClass() {
@@ -81,7 +84,7 @@
     const M = list.length ? model(list[0].입학년도) : null;
     const rows = list.map(s => {
       const d = s.sub && s.prev ? Core.diffSems(s.prev.sems, s.sub.sems) : {};
-      const cells = SEM4.map(k => { const now = semList(s.sub && s.sub.sems, k), plus = new Set((d[k] || {}).plus || []); return `<td>${now.map(c => plus.has(c) ? `<b class="chg">${esc(c)}</b>` : esc(c)).join(', ')}${(d[k] || {}).minus && d[k].minus.length ? `<br><small class="chg">빠짐: ${d[k].minus.map(esc).join(', ')}</small>` : ''}</td>`; }).join('');
+      const cells = SEM4.map(k => { const now = semList(s.sub && s.sub.sems, k), plus = new Set((d[k] || {}).plus || []); return `<td>${now.map(c => plus.has(c) ? `<b class="chg">${esc(c)}</b>` : esc(c)).join(', ') || (s.sub && fxText(M, k) ? `<small class="note">${esc(fxText(M, k))}</small>` : '')}${(d[k] || {}).minus && d[k].minus.length ? `<br><small class="chg">빠짐: ${d[k].minus.map(esc).join(', ')}</small>` : ''}</td>`; }).join('');
       const cr = s.sub && M ? Core.credits(M, Core.makeState(M, { openFrom: '2-1', picks: Core.fromSems(s.sub.sems) })) : null;
       return `<tr><td class="c">${s.번호}</td><td>${esc(s.이름)}</td><td>${s.sub ? `제출<br><small>${fmtTime(s.sub.at)}</small>` : s.progress ? `<span class="chg">고르는 중</span><br><small>${fmtTime(s.progress.at)}</small>` : '<span class="chg">시작 안 함</span>'}</td>${cells}<td>${s.sub ? esc((s.sub.top || '').split('/').slice(0, 3).join(', ')) : ''}${cr && cr.basic.over ? `<br><small class="chg">국수영 ${cr.basic.got}학점</small>` : ''}</td></tr>`;
     }).join('');
@@ -92,23 +95,23 @@
       <div class="scroll" style="margin-top:12px"><table class="stable"><thead><tr><th>번호</th><th>이름</th><th>제출</th>${SEM4.map(k => `<th>${Core.semName(k)}</th>`).join('')}<th>열린 길(앞 3)</th></tr></thead><tbody>${rows || '<tr><td colspan="8">학생이 없어요(명렬표를 올렸는지 확인)</td></tr>'}</tbody></table></div>
       <p class="note">굵은 빨간 글자 = 앞 회차 제출본과 달라진 과목. 이 프로그램은 계획과 수요 파악용이에요. 실제 수강 신청·변경 승인은 학교 절차를 따릅니다.</p></section>`;
     bindPicker();
-    $('#pClass').onclick = () => printClass(list, round);
+    $('#pClass').onclick = () => printClass(list, round, M);
     $('#pEach').onclick = () => printEach(list, round, M);
-    $('#csv').onclick = () => download(`${ST.grade}학년${ST.cls}반_선택결과.csv`, [['번호', '이름', '제출시각', ...SEM4.map(Core.semName), '열린 길']].concat(list.map(s => [s.번호, s.이름, s.sub ? s.sub.at : '', ...SEM4.map(k => semList(s.sub && s.sub.sems, k).join('/')), s.sub ? s.sub.top || '' : ''])));
+    $('#csv').onclick = () => download(`${ST.grade}학년${ST.cls}반_선택결과.csv`, [['번호', '이름', '제출시각', ...SEM4.map(Core.semName), '열린 길']].concat(list.map(s => [s.번호, s.이름, s.sub ? s.sub.at : '', ...SEM4.map(k => semList(s.sub && s.sub.sems, k).join('/') || (s.sub ? fxText(M, k) : '')), s.sub ? s.sub.top || '' : ''])));
   }
   function doPrint(html) { $('#printArea').innerHTML = html; setTimeout(() => window.print(), 50); }
-  function printClass(list, round) {
+  function printClass(list, round, M) {
     const today = new Date();
     doPrint(`<h1>${ST.grade}학년 ${ST.cls}반 선택과목 결과 (${esc(round)})</h1><p>뽑은 날: ${today.getFullYear()}.${today.getMonth() + 1}.${today.getDate()} · 제출 ${list.filter(s => s.sub).length}/${list.length}명 · 밑줄 굵은 글자 = 앞 회차와 바뀐 과목</p>
       <table><thead><tr><th>번호</th><th>이름</th><th>제출 시각</th>${SEM4.map(k => `<th>${Core.semName(k)}</th>`).join('')}<th>확인</th></tr></thead><tbody>${list.map(s => {
         const d = s.sub && s.prev ? Core.diffSems(s.prev.sems, s.sub.sems) : {};
-        return `<tr><td>${s.번호}</td><td>${esc(s.이름)}</td><td>${s.sub ? fmtTime(s.sub.at) : '미제출'}</td>${SEM4.map(k => { const plus = new Set((d[k] || {}).plus || []); return `<td>${semList(s.sub && s.sub.sems, k).map(c => plus.has(c) ? `<span class="chg">${esc(c)}</span>` : esc(c)).join(', ')}</td>`; }).join('')}<td style="width:14mm"></td></tr>`; }).join('')}</tbody></table>`);
+        return `<tr><td>${s.번호}</td><td>${esc(s.이름)}</td><td>${s.sub ? fmtTime(s.sub.at) : '미제출'}</td>${SEM4.map(k => { const plus = new Set((d[k] || {}).plus || []); return `<td>${semList(s.sub && s.sub.sems, k).map(c => plus.has(c) ? `<span class="chg">${esc(c)}</span>` : esc(c)).join(', ') || (s.sub ? esc(fxText(M, k)) : '')}</td>`; }).join('')}<td style="width:14mm"></td></tr>`; }).join('')}</tbody></table>`);
   }
   function printEach(list, round, M) {
     doPrint(list.filter(s => s.sub).map(s => {
       const cr = M ? Core.credits(M, Core.makeState(M, { openFrom: '2-1', picks: Core.fromSems(s.sub.sems) })) : null;
       return `<div class="page"><h1>${ST.grade}학년 ${ST.cls}반 ${s.번호}번 ${esc(s.이름)} — 선택과목 (${esc(round)})</h1><p>제출: ${fmtTime(s.sub.at)}${cr ? ` · 교과 이수학점 ${cr.total.got}학점 · 국어·수학·영어 ${cr.basic.got}학점` : ''}</p>
-        <table><thead><tr><th>학기</th><th>고른 과목</th>${cr ? '<th>학점</th>' : ''}</tr></thead><tbody>${SEM4.map(k => `<tr><td>${Core.semName(k)}</td><td>${semList(s.sub.sems, k).map(esc).join(', ')}</td>${cr ? `<td>${cr.sems[k].got}</td>` : ''}</tr>`).join('')}</tbody></table>
+        <table><thead><tr><th>학기</th><th>고른 과목</th>${cr ? '<th>학점</th>' : ''}</tr></thead><tbody>${SEM4.map(k => `<tr><td>${Core.semName(k)}</td><td>${semList(s.sub.sems, k).map(esc).join(', ') || esc(fxText(M, k))}</td>${cr ? `<td>${cr.sems[k].got}</td>` : ''}</tr>`).join('')}</tbody></table>
         <p style="margin-top:4mm">지금 과목으로 열린 길: ${esc((s.sub.top || '').split('/').join(', ') || '-')}</p><p style="margin-top:10mm">학생 확인: ______________ &nbsp;&nbsp; 보호자 확인: ______________ &nbsp;&nbsp; 담임 확인: ______________</p></div>`;
     }).join('') || '<p>제출한 학생이 없어요.</p>');
   }

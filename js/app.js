@@ -189,10 +189,35 @@
       await line(`이번은 '${ME.round}' 회차다. ${Core.semName(prevSem(ME.openFrom))}까지는 실제로 들은 과목으로 잠가 두었다.`, { g, mode: 'idle' });
       await line(`${Core.semName(ME.openFrom)} 스테이지부터 다시 고르거라. 지난번에 낸 것을 미리 끼워 두었으니 바꿀 것만 바꾸면 된다.`, { g });
     }
-    if (resumed) {
+    if (resumed && G.readonly) {
+      await line(`흥, 또 왔군. 지난번엔 ${Core.semName(G.stage)} 스테이지에 있었지. 이어서 보겠느냐?`, { g, mode: 'idle', wait: false });
+      if (await choose(['이어서 보기 ▶', '처음부터 보기'], g) === 0) return enterGame('#/stage/' + G.stage);
+    } else if (resumed) {
       await line(`흥, 또 왔군. 지난번엔 ${Core.semName(G.stage)} 스테이지에 있었지. 이어서 하겠느냐?`, { g, mode: 'idle', wait: false });
-      const c = await choose(['이어서 하기 ▶', '규칙 다시 듣기'], g);
-      if (c === 0) return enterGame('#/stage/' + G.stage);
+      const keepNote = ME.last ? ' 이미 낸 결과는 다시 내기 전까지 그대로 남는다.' : '';
+      for (;;) {
+        const c = await choose(['이어서 하기 ▶', '특정 학기부터 다시 하기', '처음부터 다시 하기'], g);
+        if (c === 0) return enterGame('#/stage/' + G.stage);
+        if (c === 1) {
+          const sems = M.stages.filter(s => Core.isOpen(S, s.key) && s.blocks.length);
+          await line('어느 학기부터 다시 고르겠느냐? 그 학기부터 뒤 학기까지 끼운 장비를 모두 뺀다.', { g, mode: 'think', wait: false });
+          const k = await choose([...sems.map(s => `${s.name}부터`), '돌아가기'], g);
+          if (k < sems.length) {
+            const from = sems[k].key, n = resetFrom(from);
+            G.stage = from; markDirty(); setMode('happy');
+            await line(`${n ? `좋다. ${Core.semName(from)}부터 장비 ${n}개를 뺐다.` : `${Core.semName(from)}부터는 원래 비어 있었다.`} 거기서부터 다시 골라 보거라.${keepNote}`, { g });
+            return enterGame('#/stage/' + from);
+          }
+        } else {
+          await line(`처음부터 하면 끼운 장비를 모두 빼고 목표 학과도 지운다. 정말 처음부터 하겠느냐?${keepNote}`, { g, mode: 'puzzled', wait: false });
+          if (await choose(['응, 처음부터', '아니, 돌아가기'], g) === 0) {
+            resetFrom(S.openFrom); G.target = null; G.ri = 0; G.goalSel = null; G.goalRi = null; G.stage = firstOpenStage(); markDirty();
+            await line('좋다, 다 비웠다. 처음부터 다시 가 보자.', { g, mode: 'idle' });
+            break;
+          }
+        }
+        await line('그래, 그럼 어떻게 하겠느냐?', { g, mode: 'idle', wait: false });
+      }
     }
     await line('규칙은 간단하다. 과목은 장비, 학기는 스테이지. 블록마다 정해진 칸만큼 장비를 끼울 수 있지.', { g, mode: 'idle' });
     await line('어떤 과목은 앞 학기에 다른 과목을 먼저 끼워야 열린다. 학점도 학기마다 쌓이니 학점표도 보거라.', { g });
@@ -202,6 +227,12 @@
     enterGame('#/map');
   }
   const prevSem = k => Core.SEMS[Math.max(0, Core.semIdx(k) - 1)];
+  // from 학기부터 뒤 학기까지 고른 과목 빼기 → 뺀 개수
+  function resetFrom(from) {
+    const i = Core.semIdx(from), n = S.picks.size;
+    S.picks = new Set([...S.picks].filter(k => Core.semIdx(k.slice(0, 3)) < i)); Core.prune(M, S);
+    return n - S.picks.size;
+  }
 
   async function loadBoot() {
     BOOT = await API.boot();
@@ -263,22 +294,26 @@
   addEventListener('pagehide', () => saveNow(true));
 
   /* ───────── 길잡이: 라우터 ───────── */
-  function route() {
-    const h = location.hash || '#/';
+  // keep=true: 다시 그려도 보던 위치 그대로(장비 끼우기·빼기)
+  function route(keep) {
+    const h = location.hash || '#/', y = scrollY;
     if (h.startsWith('#/staff')) { if (window.Staff) Staff.start(); return; }
     if (!ME) { if (!$('#hatScreen').hidden && GEN > 0 && h === '#/') return; return begin(g => loginFlow(g)); }
     const [, tab, arg] = h.split('/');
     if (tab === 'ending') { begin(endingFlow); return; }
-    showScreen('game');
+    showScreen('game'); topbarH();
     document.querySelectorAll('#tabs a').forEach(a => { if (a.dataset.tab === (tab || 'map')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     const v = $('#view');
     if (tab === 'stage') { if (arg && Core.semKey(arg)) G.stage = arg; v.innerHTML = vStage(G.stage); }
     else if (tab === 'goal') { if (arg) { G.goalSel = decodeURIComponent(arg); } v.innerHTML = vGoal(); }
     else if (tab === 'credits') v.innerHTML = vCredits();
     else v.innerHTML = vMap();
-    if (tab !== 'goal' || !arg) scrollTo({ top: 0 });
+    if (keep === true) holdY(y);
+    else if (tab !== 'goal' || !arg) scrollTo({ top: 0 });
   }
-  addEventListener('hashchange', route);
+  // 다시 그린 뒤 보던 위치로. 도트 글자 크기 맞춤(pixel.js crisp)이 바로 뒤 마이크로태스크에서 높이를 바꾸므로 그 뒤에 한 번 더
+  function holdY(y, then) { scrollTo(0, y); queueMicrotask(() => { scrollTo(0, y); if (then) then(); }); }
+  addEventListener('hashchange', () => route());
   $('#tabs').addEventListener('click', e => { const a = e.target.closest('a'); if (a && a.getAttribute('href') === location.hash) route(); });
   $('#logout').onclick = async () => { await saveNow(); ME = null; M = S = null; API.logout(); location.hash = '#/'; begin(g => loginFlow(g, { fast: true })); };
 
@@ -301,6 +336,7 @@
       const st = Core.stageState(M, S, s.key), c = cr.sems[s.key];
       const filled = s.blocks.reduce((a, b) => a + Core.picksOfBlock(S, b).length, 0);
       return `<li><a class="node ${st} ${G.stage === s.key ? 'cur' : ''}" href="#/stage/${s.key}"><span class="no">${i}</span><span class="nm">${s.name}</span>
+        ${fixedOnly(s.key).length ? `<span class="fxn">${fixedOnly(s.key).map(esc).join(' · ')}</span>` : ''}
         ${s.slots && Core.isOpen(S, s.key) ? `<span class="slots dk" aria-label="칸 ${filled}/${s.slots}">${Array.from({ length: s.slots }, (_, j) => `<i class="${j < filled ? 'f' : ''}"></i>`).join('')}</span>` : ''}
         <span class="st">${stageLabel(s.key)} · ${c.got}/${c.planned}학점</span></a></li>`;
     };
@@ -345,6 +381,8 @@
       ${f.missing ? `<p><span class="slots">${Array.from({ length: Math.min(f.missing, 8) }, () => '<i></i>').join('')}</span> <span class="need">${esc(f.missCore.map(x => x.c).concat(f.nof.filter(g => g.short).map(g => g.label)).slice(0, 4).join(', '))}</span></p>` : ''}
       <div class="row"><a class="pxbtn sm" href="#/goal/${encodeURIComponent(m.id)}">${ic('route', '#1a1230')} 노선도 보기</a></div>`;
   }
+  // 고를 칸 없이 지정 과목만 있는 학기면 그 과목들
+  const fixedOnly = k => { const s = M.st[k]; return s && !s.blocks.length ? s.fixed.map(x => x.c) : []; };
   const ruleName = r => r.ex ? (/예시/.test(r.u) ? r.u : '연계 추천(예시)') : `${r.u}${r.y ? ' ' + r.y : ''}`;
 
   /* ───────── 장비창(학기 스테이지) ───────── */
@@ -445,7 +483,7 @@
     else toast(r.gone && r.gone.length ? `${jo(c, '을', '를')} 빼서 ${r.gone.join(', ')}도 함께 빠졌어요` : `${c} 장착 해제`);
     const cr = Core.credits(M, S);
     if (r.on && cr.basic.over) setTimeout(() => toast(`국어·수학·영어가 ${cr.basic.got}학점이에요. 기준 ${cr.basic.max}학점을 넘어요!`, 4200), 1500);
-    markDirty(); route();
+    markDirty(); route(true);
     const el = document.querySelector(`.tile[data-sem="${k}"][data-course="${CSS.escape(c)}"]`); if (el) { el.classList.add('pop'); el.focus({ preventScroll: true }); }
   }
   $('#view').addEventListener('click', e => {
@@ -492,9 +530,10 @@
       const takenHere = !open ? Core.semCourses(M, S, s.key).chosen.filter(c => kind.has(c)) : [];
       const items = [...new Set(open ? here : takenHere)];
       if (!items.length && !open) return '';
+      const fx = open && !items.length ? fixedOnly(s.key) : [];
       return `<li class="${open ? (Core.stageState(M, S, s.key) === 'done' ? 'done' : '') : 'lockd'}"><b>${s.name}</b>${open ? '' : ' <span class="badge lock">들은 학기</span>'}
         <div class="stops">${items.map(c => { const have = H.get(c) === s.key || (!open); const cp = open && !S.picks.has(`${s.key}|${c}`) ? Core.canPick(M, S, s.key, c) : { ok: true };
-          return `<button type="button" class="stop ${kind.get(c)} ${have && H.has(c) ? 'have' : ''} ${!cp.ok && cp.why !== 'full' ? 'no' : ''}" data-course="${esc(c)}" data-sem="${s.key}"><span class="k">${KN[kind.get(c)]}</span>${esc(c)}${H.get(c) === s.key ? ' ✔' : ''}</button>`; }).join('') || '<span class="note">이 학기엔 필요한 장비 없음</span>'}</div></li>`;
+          return `<button type="button" class="stop ${kind.get(c)} ${have && H.has(c) ? 'have' : ''} ${!cp.ok && cp.why !== 'full' ? 'no' : ''}" data-course="${esc(c)}" data-sem="${s.key}"><span class="k">${KN[kind.get(c)]}</span>${esc(c)}${H.get(c) === s.key ? ' ✔' : ''}</button>`; }).join('') || fx.map(c => `<button type="button" class="stop fix" data-course="${esc(c)}" data-sem="${s.key}"><span class="k">지정</span>${esc(c)}</button>`).join('') + (fx.length ? '<span class="note">학교 지정 과목만 들어요</span>' : '') || '<span class="note">이 학기엔 필요한 장비 없음</span>'}</div></li>`;
     }).join('');
     const warns = Core.routeWarnings(M, S, m, ri);
     return `<h2>${ic(m.ic, '#24407a', 'x2')} ${esc(m.n)} 노선도</h2>
@@ -516,7 +555,12 @@
   $('#view').addEventListener('click', e => {
     const v = $('#view');
     const fb = e.target.closest('[data-field]'); if (fb) { G.field = fb.dataset.field; v.innerHTML = vGoal(); return; }
-    const pk = e.target.closest('[data-pick]'); if (pk) { G.goalSel = pk.dataset.pick; G.goalRi = null; history.replaceState(null, '', '#/goal/' + encodeURIComponent(G.goalSel)); v.innerHTML = vGoal(); if (innerWidth <= 980) $('#routeBox').scrollIntoView({ behavior: RM ? 'auto' : 'smooth' }); return; }
+    const pk = e.target.closest('[data-pick]'); if (pk) {
+      G.goalSel = pk.dataset.pick; G.goalRi = null; history.replaceState(null, '', '#/goal/' + encodeURIComponent(G.goalSel));
+      const y = scrollY; v.innerHTML = vGoal();
+      const b = v.querySelector(`[data-pick="${CSS.escape(G.goalSel)}"]`); if (b) b.focus({ preventScroll: true });
+      holdY(y, showRoute); return;
+    }
     const rt = e.target.closest('[data-ri]'); if (rt) { G.goalRi = +rt.dataset.ri; $('#routeBox').innerHTML = vRoute(M.byId[G.goalSel]); return; }
     const st = e.target.closest('.stop'); if (st) { openCourse(st.dataset.sem, st.dataset.course); return; }
     const act = e.target.closest('[data-act]'); if (!act || !G.goalSel) return;
@@ -528,6 +572,19 @@
     }
     if (act.dataset.act === 'equip') confirmRoute(m, ri);
   });
+  // 노선도 창이 화면 위쪽에 안 보이면 그리로 내려가기(넓은 화면은 노선도가 오른쪽에 붙어 따라와서 그대로)
+  function showRoute() {
+    const rb = $('#routeBox'); if (!rb) return;
+    const top = rb.getBoundingClientRect().top, bar = topbarH();
+    if (top < bar || top > bar + innerHeight * 0.25) rb.scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' });
+  }
+  // 위에 붙는 머리줄 높이 → --tbh (노선도 붙는 위치·스크롤 여백)
+  function topbarH() {
+    const tb = $('#game .topbar'); if (!tb) return 0;
+    const h = getComputedStyle(tb).position === 'sticky' ? tb.offsetHeight : 0;
+    document.documentElement.style.setProperty('--tbh', h + 'px'); return h;
+  }
+  addEventListener('resize', topbarH);
   // 학과 찾기: 다시 그리지 않고 숨기기만(한글 입력 중에 다시 그리면 글자가 깨짐)
   $('#view').addEventListener('input', e => {
     if (e.target.id !== 'mq') return;
@@ -551,14 +608,14 @@
       if (!e.target.closest('[data-ok]')) return;
       S.picks = new Set(picks); Core.prune(M, S);
       if (!G.target) { G.target = m.id; G.ri = ri; }
-      closeSheet(); markDirty(); toast(`${m.n} 경로로 장착했어요!`); route();
+      closeSheet(); markDirty(); toast(`${m.n} 경로로 장착했어요!`); route(true);
     };
   }
 
   /* ───────── 학점표 ───────── */
   function vCredits() {
     const cr = Core.credits(M, S);
-    const rows = Core.SEMS.map(k => { const c = cr.sems[k]; return `<tr><td>${c.name}${!c.open ? (c.record ? ' <span class="badge lock">들은 과목</span>' : ' <span class="badge lock">잠김</span>') : ''}</td><td class="n">${c.got} / ${c.planned}</td><td>${bar(c.got, c.planned)}</td><td>${c.empty ? `빈 칸 ${c.empty}` : c.assumed ? '선택은 들은 것으로 셈' : ''}</td></tr>`; });
+    const rows = Core.SEMS.map(k => { const c = cr.sems[k]; return `<tr><td>${c.name}${!c.open ? (c.record ? ' <span class="badge lock">들은 과목</span>' : ' <span class="badge lock">잠김</span>') : ''}</td><td class="n">${c.got} / ${c.planned}</td><td>${bar(c.got, c.planned)}</td><td>${c.empty ? `빈 칸 ${c.empty}` : c.assumed ? '선택은 들은 것으로 셈' : fixedOnly(k).length ? `지정: ${fixedOnly(k).map(esc).join(', ')}` : ''}</td></tr>`; });
     const grades = [1, 2, 3].map(g => `<tr class="sum"><td>${g}학년 합</td><td class="n">${cr.grades[g].got} / ${cr.grades[g].planned}</td><td>${bar(cr.grades[g].got, cr.grades[g].planned)}</td><td></td></tr>`);
     const body = [rows[0], rows[1], grades[0], rows[2], rows[3], grades[1], rows[4], rows[5], grades[2]].join('');
     const gs = Object.entries(cr.byGroup).sort((a, b) => b[1] - a[1]);
