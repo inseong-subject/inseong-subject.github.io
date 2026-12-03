@@ -10,20 +10,20 @@
 
   class ApiError extends Error { constructor(msg, code, extra) { super(msg); this.code = code || ''; Object.assign(this, extra || {}); } }
 
-  async function post(action, payload, tries = 2, keep = false) {
+  async function post(action, payload, tries = 3, keep = false) {
     let lastErr;
     for (let i = 0; i < tries; i++) {
       try {
         // keep: 화면을 닫는 순간의 저장도 끝까지 가게(keepalive)
         const r = await fetch(CFG.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ a: action }, payload || {})), keepalive: keep });
         if (!r.ok) throw new ApiError('서버 응답이 이상해요(' + r.status + ')', 'http');
-        const j = await r.json();
+        let j; try { j = await r.json(); } catch (e) { throw new ApiError('서버가 잠시 바빠요. 조금 뒤에 다시 해 주세요.', 'http'); }   // 구글 오류 화면이 대신 온 경우
         if (!j.ok) throw new ApiError(j.error || '알 수 없는 오류', j.code, j);
         return j;
       } catch (e) {
         lastErr = e;
         if (e instanceof ApiError && e.code !== 'http') throw e;     // 서버가 거절한 것은 다시 보내지 않음
-        await new Promise(r => setTimeout(r, 800 * (i + 1)));
+        if (i < tries - 1) await new Promise(r => setTimeout(r, 800 * (i + 1) + Math.random() * 600));   // 한 반이 한꺼번에 다시 보내지 않게 조금씩 어긋나게
       }
     }
     throw lastErr instanceof ApiError ? lastErr : new ApiError('인터넷 연결을 확인해 주세요', 'net');
@@ -118,7 +118,7 @@
     return { call };
   })();
 
-  const call = (a, p, keep) => DEMO ? Demo.call(a, p) : post(a, p, keep ? 1 : 2, keep);
+  const call = (a, p, keep) => DEMO ? Demo.call(a, p) : post(a, p, keep ? 1 : 3, keep);
 
   // 과목·학과 자료: 버전이 같으면 기기에 둔 것을 쓴다
   async function boot() {

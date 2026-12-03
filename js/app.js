@@ -78,7 +78,16 @@
     waiter = formWaiter = choiceWaiter = null;
     formEl.hidden = true; choicesEl.innerHTML = ''; moreEl.hidden = true; scene.hat.shake = 0;
   }
-  function begin(fn) { abort(); const g = GEN; fn(g).catch(e => { if (e !== ABORT) { console.error(e); sayEl.textContent = '앗, 문제가 생겼어요: ' + (e.message || e); } }); }
+  // 생각 못 한 문제가 생겨도 멈춘 화면으로 두지 않고, 돌아갈 단추를 준다
+  function begin(fn) {
+    abort(); const g = GEN;
+    fn(g).catch(e => {
+      if (e === ABORT) return;
+      console.error(e); formEl.hidden = true; moreEl.hidden = true; scene.typing = false;
+      sayEl.textContent = '앗, 문제가 생겼어요: ' + (e.message || e);
+      choose([ME && M && S ? '월드맵으로' : '처음으로 ↺'], g).then(() => { if (ME && M && S) enterGame('#/map'); else { ME = null; begin(g2 => loginFlow(g2, { fast: true })); } }).catch(() => {});
+    });
+  }
   if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (document.activeElement === inEl) inEl.scrollIntoView({ block: 'center' }); });
   formEl.addEventListener('submit', e => { e.preventDefault(); e.stopPropagation(); if (!formWaiter) return; const w = formWaiter; formWaiter = null; formEl.hidden = true; w.res(inEl.value.trim()); });
   inEl.addEventListener('input', () => { inEl.value = inEl.value.replace(/\D/g, '').slice(0, inEl.maxLength); });
@@ -142,7 +151,7 @@
     setMode('sleep');
     if (!BOOT) {
       whoEl.hidden = true; sayEl.textContent = '( 자료를 불러오는 중… )';
-      try { await loadBoot(); } catch (e) { sayEl.textContent = '자료를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요. (' + e.message + ')'; return; }
+      try { await loadBoot(); } catch (e) { sayEl.textContent = '자료를 불러오지 못했어요. 인터넷 연결을 확인해 주세요. (' + e.message + ')'; await choose(['다시 시도 ↺'], g); return begin(g2 => loginFlow(g2, { fast })); }
     }
     if (!fast) {
       whoEl.hidden = true;
@@ -179,7 +188,13 @@
         await line('흠, 연결이 잘 안 되는구나. 잠시 뒤에 다시 해 보거라. (' + e.message + ')', { g, mode: 'puzzled', wait: false });
       }
     }
-    const resumed = setupStudent(r);
+    let resumed;
+    try { resumed = setupStudent(r); }
+    catch (e) {                                 // 예: 그 입학년도 편성표가 아직 없음
+      ME = null; M = S = null; API.logout();
+      await line(`흠… ${e.message}`, { g, mode: 'puzzled', wait: false });
+      await choose(['처음으로 ↺'], g); return begin(g2 => loginFlow(g2, { fast: true }));
+    }
     setMode('happy'); scene.burst(14);
     await line(`…맞았군. 들어오너라, ${r.me.이름}.`, { g });
     if (!r.open) {
@@ -249,8 +264,11 @@
     M = Core.buildModel(BOOT.data, { year: r.me.입학년도, std: { subjectTotal: +st.교과기준 || 174, basicMax: +st.기초상한 || 81, activity: +st.창체 || 18 } });
     if (!M.stages.some(s => s.fixed.length || s.blocks.length)) throw new Error(`${r.me.입학년도} 입학생 편성표가 아직 없어요. 담임 선생님께 알려 주세요.`);
     const local = API.LS.get(localKey(), null);
-    let prog = r.progress;
-    if (local && (!prog || (local.at || '') > (prog.at || ''))) prog = local;
+    // 이 기기에만 남은 선택(저장하지 못한 것)이 서버 것보다 새것이면 그것을 쓴다.
+    // 기기 시각은 세계 표준시(…Z), 서버 시각은 한국 시각(+09:00)이라 글자로 비교하면 9시간 어긋난다 → 시각으로 비교
+    const when = p => (p && Date.parse(p.at)) || 0;
+    let prog = r.progress, fromLocal = false;
+    if (local && (!prog || when(local) > when(prog))) { prog = local; fromLocal = true; }
     let picks;
     if (prog && prog.sems) picks = Core.fromSems(prog.sems);
     else if (r.last && r.last.sems) picks = Core.fromSems(r.last.sems);
@@ -264,6 +282,7 @@
     G.readonly = !r.open; G.dirty = false; G.savedAt = prog ? prog.at : '';
     $('#me').textContent = `${r.me.학년}학년 ${r.me.반}반 ${r.me.번호}번 ${r.me.이름}`;
     setSave(G.readonly ? '둘러보기(고르는 기간 아님)' : prog ? `저장됨 ${fmtTime(prog.at)}` : '');
+    if (fromLocal && !G.readonly) { G.dirty = true; setSave('이 기기에 둔 것 · 곧 저장'); clearTimeout(saveTO); saveTO = setTimeout(saveNow, 2000); }   // 서버에도 올려 둔다
     return !!(prog && (prog.sems && Object.values(prog.sems).some(v => v && v.length)));
   }
   const firstOpenStage = () => (M.stages.find(s => Core.isOpen(S, s.key) && s.blocks.length) || M.stages.find(s => Core.isOpen(S, s.key)) || M.stages[2]).key;
