@@ -43,14 +43,19 @@
   const EYES = {
     lid: ['....', 'KKKK', 'EWEE', 'EEEE', '.EE.'], wide: ['.EE.', 'EWEE', 'EEEE', 'EEEE', '.EE.'], squint: ['....', '....', 'KKKK', '.EE.', '....'],
     closed: ['....', '....', '....', 'KKKK', '....'], smug: ['....', '....', '.KK.', 'K..K', '....'], up: ['.EE.', 'EWEE', '.EE.', '....', '....'],
+    // 심술궂게 흘겨보는 눈: 눈꺼풀이 안쪽(코 쪽)으로 비스듬히 내려와 눈을 반쯤 덮는다
+    glare: { l: ['....', 'KK..', 'EKKK', 'EWEE', '.EE.'], r: ['....', '..KK', 'KKKE', 'EWEE', '.EE.'] },
   };
   const BROWS = {
     grumpy: { l: [17, 17, 18, 18, 19] }, skeptic: { l: [18, 18, 18, 19, 19], r: [16, 15, 15, 15, 16] }, raised: { l: [16, 15, 15, 15, 16] },
     angry: { l: [16, 17, 17, 18, 19] }, relax: { l: [18, 18, 18, 18, 18] }, think: { l: [18, 18, 19, 19, 19], r: [15, 15, 16, 16, 17] },
+    // 심술 눈썹: 덥수룩하고 안쪽 끝이 눈 위로 푹 내려온 V자(왼쪽 그림, 오른쪽은 거울로 뒤집음). w 흰 털, v 그늘
+    scowl: { px: ['ww.....', 'wwww...', '.wwwww.', '..vwwww', '....vww', '......v'], lx: 14, rx: 28, y: 15 },
   };
   const MOUTH = {
     frown: ['.KKK.', 'K...K'], smirk: ['....K', 'KKKK.'], talk: ['KKKKK', 'KMTMK', '.KKK.'], grin: ['KKKKKKK', 'KWWWWWK', '.KKKKK.'],
     big: ['KKKKKKK', 'KMMMMMK', 'KMMTTMK', '.KMMMK.', '..KKK..'], grit: ['KKKKK', 'KWKWK', 'KKKKK'], hmm: ['KKK'], o: ['.K.', 'KMK', '.K.'],
+    sneer: ['.......K', '..KKKKK.', '.K.W....', 'K.......'], scowl: ['..KKK..', '.K...K.', 'K.....K'], smirkgrin: ['......K', 'KKKKKKK', 'KWWWWWK', '.KKKKK.'],
   };
   const ANGER = ['.A.A.', 'AA.AA', '.....', 'AA.AA', '.A.A.'];
   const STAR = ['..S..', '.SSS.', 'SSSSS', '.SSS.', '.S.S.'];
@@ -101,15 +106,21 @@
     [[13, 27], [14, 28], [14, 29], [36, 26], [35, 27], [35, 28]].forEach(([x, y]) => { if (get(x, y) !== '.') set(x, y, 'D'); });
     if (o.wr) [[22, 13], [23, 12], [24, 12], [25, 13], [26, 13], [27, 12]].forEach(([x, y]) => { if (get(x, y) !== '.') set(x, y, 'D'); });
     const eye = (ox, oy, pat) => pat.forEach((row, j) => [...row].forEach((c, i) => { if (c !== '.') set(ox + i, oy + j, c); }));
-    eye(17, 20, EYES[o.eyes]); eye(28, 20, EYES[o.eyes]);
+    const ey = EYES[o.eyes];
+    eye(17, 20, ey.l || ey); eye(28, 20, ey.r || ey);
     for (let y = 17; y <= 28; y++) for (let x = 25; x <= 35; x++) {
       const d = Math.hypot(x + .5 - 30, y + .5 - 22.5);
       if (d >= 3.1 && d < 4.1) set(x, y, x + y > 53 ? 'g' : 'G');
     }
     [[33, 26, 'Y'], [33, 27, 'g'], [34, 28, 'Y'], [34, 29, 'g'], [34, 30, 'Y']].forEach(([x, y, c]) => set(x, y, c));
-    const br = BROWS[o.brows], bl = br.l, brr = br.r || br.l.slice().reverse();
-    bl.forEach((y, i) => { set(16 + i, y, 'w'); set(16 + i, y + 1, 'v'); });
-    brr.forEach((y, i) => { set(27 + i, y, 'w'); set(27 + i, y + 1, 'v'); });
+    const br = BROWS[o.brows];
+    if (br.px) { eye(br.lx, br.y, br.px); eye(br.rx, br.y, br.px.map(r => [...r].reverse().join(''))); }
+    else {
+      const bl = br.l, brr = br.r || br.l.slice().reverse();
+      bl.forEach((y, i) => { set(16 + i, y, 'w'); set(16 + i, y + 1, 'v'); });
+      brr.forEach((y, i) => { set(27 + i, y, 'w'); set(27 + i, y + 1, 'v'); });
+    }
+    if (o.fur) [[23, 17], [23, 18], [23, 19], [25, 17], [25, 18], [25, 19]].forEach(([x, y]) => { if (get(x, y) !== '.') set(x, y, 'D'); }); // 미간 주름
     const mp = MOUTH[o.mouth], mx = 24 - Math.floor(mp[0].length / 2) + (o.mdx || 0);
     mp.forEach((row, j) => [...row].forEach((c, i) => { if (c !== '.') set(mx + i, 26 + j, c); }));
     if (o.anger) ANGER.forEach((row, j) => [...row].forEach((c, i) => { if (c !== '.') set(35 + i, 11 + j, c); }));
@@ -129,10 +140,10 @@
     return c;
   }
   const FACE = {
-    idle: { tipX: 41, tipY: 12, eyes: 'lid', brows: 'skeptic', mouth: 'frown', mdx: 0, anger: false, wr: true },
-    happy: { tipX: 41, tipY: 9, eyes: 'smug', brows: 'raised', mouth: 'grin', mdx: 0, anger: false, wr: false },
-    think: { tipX: 42, tipY: 11, eyes: 'up', brows: 'think', mouth: 'hmm', mdx: 2, anger: false, wr: true },
-    puzzled: { tipX: 42, tipY: 13, eyes: 'squint', brows: 'angry', mouth: 'grit', mdx: 0, anger: true, wr: true },
+    idle: { tipX: 41, tipY: 12, eyes: 'glare', brows: 'scowl', mouth: 'sneer', mdx: 0, anger: false, wr: true, fur: true },
+    happy: { tipX: 41, tipY: 9, eyes: 'smug', brows: 'skeptic', mouth: 'smirkgrin', mdx: 0, anger: false, wr: false },
+    think: { tipX: 42, tipY: 11, eyes: 'up', brows: 'think', mouth: 'hmm', mdx: 2, anger: false, wr: true, fur: true },
+    puzzled: { tipX: 42, tipY: 13, eyes: 'squint', brows: 'scowl', mouth: 'grit', mdx: 0, anger: true, wr: true, fur: true },
     announce: { tipX: 40, tipY: 7, eyes: 'wide', brows: 'raised', mouth: 'big', mdx: 0, anger: false, wr: false },
   };
   // 작은 모자 얼굴(월드맵 등): 투명 배경 캔버스
@@ -269,19 +280,19 @@
     S.clear = () => { confs.length = 0; sparks.length = 0; S.glow = false; hat.shake = 0; };
     function pose(now) {
       const m = hat.mode, dt = now - hat.since, tick = k => Math.floor(now / k);
-      const o = { tipX: 41, tipY: 12, eyes: 'lid', brows: 'skeptic', mouth: tick(4200) % 3 === 2 ? 'smirk' : 'frown', mdx: 0, anger: false, wr: true };
+      const o = { tipX: 41, tipY: 12, eyes: 'glare', brows: 'scowl', mouth: tick(4200) % 3 === 2 ? 'scowl' : 'sneer', mdx: 0, anger: false, wr: true, fur: true };
       let dx = 0, dy = 0;
       const sway = RM ? 0 : [0, 1, 1, 0, -1, -1][tick(300) % 6];
       switch (m) {
-        case 'sleep': Object.assign(o, { tipX: 42, tipY: 15 + tick(1100) % 2, eyes: 'closed', brows: 'relax', mouth: tick(1100) % 2 ? 'o' : 'hmm', wr: false }); break;
-        case 'wake': Object.assign(o, { tipY: 7, eyes: 'wide', brows: 'raised', mouth: 'o', wr: false }); dy = -Math.round(6 * Math.sin(Math.PI * Math.min(1, dt / 450))); break;
+        case 'sleep': Object.assign(o, { tipX: 42, tipY: 15 + tick(1100) % 2, eyes: 'closed', brows: 'relax', mouth: tick(1100) % 2 ? 'o' : 'hmm', wr: false, fur: false }); break;
+        case 'wake': Object.assign(o, { tipY: 7, eyes: 'wide', brows: 'raised', mouth: 'o', wr: false, fur: false }); dy = -Math.round(6 * Math.sin(Math.PI * Math.min(1, dt / 450))); break;
         case 'think': Object.assign(o, { eyes: 'up', brows: 'think', mouth: 'hmm', mdx: 2, tipY: 11, tipX: 41 + [0, 1, 2, 1, 0, -1][tick(160) % 6] });
           if (hat.shake) dx = tick(70) % 2 ? hat.shake : -hat.shake; break;
-        case 'happy': Object.assign(o, { eyes: 'smug', brows: 'raised', mouth: 'grin', tipY: 9 + tick(300) % 2, tipX: 41 + sway, wr: false });
+        case 'happy': Object.assign(o, { eyes: 'smug', brows: 'skeptic', mouth: 'smirkgrin', tipY: 9 + tick(300) % 2, tipX: 41 + sway, wr: false, fur: false });
           if (dt < 500) dy = -Math.round(7 * Math.sin(Math.PI * dt / 500)); break;
-        case 'puzzled': Object.assign(o, { eyes: 'squint', brows: 'angry', mouth: 'grit', anger: true, tipX: 42, tipY: 13 });
+        case 'puzzled': Object.assign(o, { eyes: 'squint', brows: 'scowl', mouth: 'grit', anger: true, tipX: 42, tipY: 13 });
           if (dt < 900) dx = tick(90) % 2 ? 1 : -1; break;
-        case 'announce': Object.assign(o, { eyes: 'wide', brows: 'raised', mouth: 'big', tipY: 7 + tick(220) % 2, tipX: 40 + sway, wr: false });
+        case 'announce': Object.assign(o, { eyes: 'wide', brows: 'raised', mouth: 'big', tipY: 7 + tick(220) % 2, tipX: 40 + sway, wr: false, fur: false });
           if (dt < 700) dy = -Math.round(10 * Math.sin(Math.PI * dt / 700));
           else { const p = ((dt - 700) % 900) / 900; if (p < .35) dy = -Math.round(3 * Math.sin(Math.PI * p / .35)); }
           break;
@@ -290,10 +301,10 @@
       if (m === 'idle' && now % 3800 < 160) o.eyes = 'closed';
       if (S.typing && !['sleep', 'think', 'wake'].includes(m)) {
         const open = tick(110) % 2 === 0;
-        if (m === 'happy') o.mouth = open ? 'talk' : 'grin';
+        if (m === 'happy') o.mouth = open ? 'talk' : 'smirkgrin';
         else if (m === 'announce') o.mouth = open ? 'big' : 'talk';
         else if (m === 'puzzled') o.mouth = open ? 'talk' : 'grit';
-        else { o.mouth = open ? 'talk' : 'frown'; o.mdx = 0; if (open && m === 'idle') dy -= 1; }
+        else { o.mouth = open ? 'talk' : 'scowl'; o.mdx = 0; if (open && m === 'idle') dy -= 1; }
       }
       o.sw = RM || m === 'sleep' ? 0 : hat.shake || m === 'puzzled' ? (tick(90) % 2 ? 1 : -1) : [0, 1, 0, -1][tick(420) % 4];
       if (RM) { dx = 0; dy = 0; }
