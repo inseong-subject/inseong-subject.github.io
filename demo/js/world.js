@@ -754,6 +754,134 @@
     document.body.appendChild(el); setTimeout(() => el.classList.add('out'), RM ? 900 : 1500); setTimeout(() => el.remove(), RM ? 1100 : 2000);
   }
 
+  /* ═════════ 전직 의식(옥상, 2026-12-05 선생님 요청 '전직하니까 빠바밤'): 마법진 → 빛기둥 → 한 번 번쩍 → 새 모습 + 팡파르 + '전직 완료!' ═════════
+   * o: { from: 지금 모습(Sprites.student 옵션), to: 전직한 모습(cape 포함), col: 계열 색, sub: '화학과 탐구자', iconHTML }
+   * 쌓이는 중에 누르면(Enter·Space·Esc도) 바로 끝 장면으로, 끝 장면에서 누르면 닫힌다. 움직임 줄이기면 끝 장면부터(번쩍임·흩날림 없음).
+   * 번쩍임은 한 번만, 0.5초 동안 옅어지게(빛에 민감한 학생 배려). 닫히면 Promise가 끝난다. */
+  function whiteOf(src) {
+    const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+    const x = c.getContext('2d'); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height); return c;
+  }
+  const mixHex = (a, b, t) => { const p = rgbOf(a), q = rgbOf(b); return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+  function jobChange(o) {
+    return new Promise(done => {
+      const W = 112, H = 84, cx = 56, fy = 66, T1 = 2400;   // 발 디딤 자리 · 번쩍이는 때
+      const el = document.createElement('div'); el.className = 'fx-job'; el.tabIndex = -1;
+      el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', `전직: ${o.sub}`);
+      el.innerHTML = `<div class="jc-stage"><div class="jc-rays" aria-hidden="true"></div><canvas width="${W}" height="${H}" aria-hidden="true"></canvas></div>
+        <div class="jc-txt" aria-live="assertive"><b>전직 완료!</b><span>${o.iconHTML || ''}<em>${esc(o.sub)}</em></span></div>
+        <p class="jc-skip">화면을 누르면 넘어가요</p><div class="jc-flash" aria-hidden="true"></div>`;
+      document.body.appendChild(el);
+      // 배경·마법진·알갱이는 작은 캔버스에 찍어 매 장면 Scale2x 두 번으로 다듬고(HiView와 같음, 다만 늘 다시 그림),
+      // 주인공은 다듬은 그림(hiOf)을 두 배로 큰 캔버스에 바로 올려 또렷하게
+      const cv = el.querySelector('canvas'), lc = document.createElement('canvas'); lc.width = W; lc.height = H;
+      cv.width = W * HI; cv.height = H * HI; cv.__lw = W; cv.__lh = H;
+      const g = lc.getContext('2d', { willReadFrequently: true }), vg = cv.getContext('2d'), img = vg.createImageData(W * HI, H * HI), out = new Uint32Array(img.data.buffer), mid = new Uint32Array(W * H * 4);
+      g.imageSmoothingEnabled = false;
+      let HQ = [];
+      const present = () => {
+        scale2x(scale2x(new Uint32Array(g.getImageData(0, 0, W, H).data.buffer), W, H, mid), W * 2, H * 2, out); vg.putImageData(img, 0, 0);
+        vg.imageSmoothingEnabled = false;
+        HQ.forEach(([im, l, a]) => { vg.globalAlpha = a; vg.drawImage(hiOf(im), (cx - 16) * HI, Math.round((fy - 47 - l) * HI), 32 * HI, 48 * HI); });
+        vg.globalAlpha = 1; HQ = [];
+      };
+      const fit = () => fitInt(cv, Math.min(innerWidth - 16, 720), Math.max(160, Math.min(innerHeight * 0.58, 520)));
+      fit(); addEventListener('resize', fit);
+      const st = (p, x) => Sprites.student(Object.assign({}, x, { dir: 'front', pose: p }));
+      const A = st('idle', o.from), Aw = whiteOf(A), Bc = st('cheer', o.to), Bi = st('idle', o.to);
+      const col = o.col || '#f0b429', lite = mixHex(col, '#ffffff', .55), GD = '#f0b429', GL = '#ffe08a';
+      // 배경: 짙은 밤하늘(디더링) + 별 + 옥상 바닥
+      const bg = (() => {
+        const p = painter(W, H), top = ['#0d0a1e', '#151034', '#1e1748', '#2a2160'];
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = Math.min(3, y / 20); let i = Math.floor(v); if (v - i > BAYER[y & 3][x & 3] / 16) i++; p.put(x, y, top[Math.min(3, i)]); }
+        for (let i = 0; i < 26; i++) { const h = hash(i * 977 + 13); p.put(h % W, (h >> 8) % 44, i % 5 ? '#6a5fb0' : '#fdf8ea'); }
+        p.rect(0, 58, W - 1, H - 1, '#2b2450'); for (let x = 0; x < W; x += 2) p.put(x, 58, '#3b3270'); for (let y = 62; y < H; y += 5) p.rect(0, y, W - 1, y, '#241e44');
+        return p.done();
+      })();
+      const px = (x, y, c, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+      const hero = (im, lift, a = 1) => HQ.push([im, lift, a]);   // 주인공은 두 배로 크게(맨 위에)
+      const line = (x0, y0, x1, y1, c) => { x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1); const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy; for (;;) { px(x0, y0, c); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } } };
+      const ring = (rx, ry, upto, c, step = 1) => { const n = Math.ceil(rx * 7); for (let i = 0; i <= n * upto; i += step) { const a = i / n * Math.PI * 2; px(cx + Math.cos(a) * rx, fy + Math.sin(a) * ry, c); } };
+      // 마법진: 바깥 고리(계열 색) · 안 고리(금) · 돌아가는 글자 점 · 두 삼각형(별)
+      function circle(t, upto, glow) {
+        g.globalAlpha = .22 * glow; g.fillStyle = col; g.beginPath(); g.ellipse(cx, fy, 31, 9, 0, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1;
+        ring(31, 9, upto, col); ring(30, 8.5, upto, lite, 3); ring(23, 6.5, upto, GD);
+        const rot = t / 1100;
+        for (let i = 0; i < 12; i++) { if (i / 12 > upto) break; const a = rot + i / 12 * Math.PI * 2, x = cx + Math.cos(a) * 27, y = fy + Math.sin(a) * 7.6; px(x, y, i % 2 ? GL : lite); if (i % 3 === 0) px(x + 1, y, GL); }
+        if (upto >= 1) { for (const k of [0, 1]) { const pts = [0, 1, 2].map(j => { const a = -rot * 1.4 + k * Math.PI / 3 + j * Math.PI * 2 / 3; return [cx + Math.cos(a) * 20, fy + Math.sin(a) * 5.6]; }); pts.forEach((p, j) => line(p[0], p[1], pts[(j + 1) % 3][0], pts[(j + 1) % 3][1], k ? lite : GL)); } }
+      }
+      const rays = (rot, al) => {   // 주인공 뒤로 도는 빛살
+        g.globalAlpha = al; g.fillStyle = GL;
+        for (let i = 0; i < 12; i++) { const a0 = rot + i / 12 * Math.PI * 2, a1 = a0 + .14; g.beginPath(); g.moveTo(cx, fy - 22); g.lineTo(cx + Math.cos(a0) * 130, fy - 22 + Math.sin(a0) * 130); g.lineTo(cx + Math.cos(a1) * 130, fy - 22 + Math.sin(a1) * 130); g.closePath(); g.fill(); }
+        g.globalAlpha = 1;
+      };
+      const parts = [], conf = [], twinkles = [];
+      let t0 = performance.now(), phase = 1, t2 = 0, raf = 0, closing = false;
+      const CONF = [GL, GD, col, lite, '#e0507a', '#7fd3f0', '#fdf8ea'];
+      function toResult(flash) {
+        if (phase === 2) return; phase = 2; t2 = performance.now();
+        sfx('fanfare');
+        el.classList.add('on');
+        if (flash && !RM) { const f = el.querySelector('.jc-flash'); f.classList.add('go'); }
+        if (!RM) {
+          for (let i = 0; i < 44; i++) { const a = i / 44 * Math.PI * 2, v = .9 + Math.random() * 1.4; parts.push({ x: cx, y: fy - 22, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8 - .3, gv: .04, life: 34 + Math.random() * 16, c: i % 3 ? GL : lite, out: true }); }
+          for (let i = 0; i < 70; i++) conf.push({ x: Math.random() * W, y: -Math.random() * 50, vy: .35 + Math.random() * .5, ph: Math.random() * 6, c: CONF[i % CONF.length], w: i % 4 ? 1 : 2 });
+        }
+        setTimeout(() => el.classList.add('hint'), RM ? 300 : 1100);
+      }
+      function frame(now) {
+        const t = now - t0;
+        if (phase === 1 && t >= T1) toResult(true);
+        g.drawImage(bg, 0, 0);
+        if (phase === 1) {
+          const up = Math.min(1, t / 800), glow = Math.min(1, t / 1600);
+          circle(t, up, glow);
+          // 빛 알갱이가 사방에서 모여듦
+          if (t > 400 && t < T1 - 200) for (let k = 0; k < 2; k++) { const a = Math.random() * Math.PI * 2; parts.push({ x: cx + Math.cos(a) * 64, y: fy - 22 + Math.sin(a) * 46, tx: cx, ty: fy - 22, life: 90, c: [col, GL, lite, '#ffffff'][k + (Math.random() * 2 | 0)] }); }
+          // 빛기둥: 가운데부터 넓어지고, 줄무늬가 위로 흐름
+          if (t > 700) {
+            const w = Math.round(Math.min(1, (t - 700) / 1100) * 24);
+            g.globalAlpha = .38; g.fillStyle = col; g.fillRect(cx - w / 2, 0, w, fy); g.globalAlpha = .55; g.fillStyle = lite; g.fillRect(cx - w / 4, 0, Math.max(1, w / 2), fy);
+            g.globalAlpha = .7; g.fillStyle = '#ffffff'; for (let y = (Math.floor(-t / 40) % 7 + 7) % 7; y < fy; y += 7) g.fillRect(cx - w / 4, y, Math.max(1, w / 2), 1);
+            g.globalAlpha = 1;
+          }
+          const lift = t > 900 ? Math.min(4, (t - 900) / 260) : 0, wh = Math.max(0, Math.min(1, (t - 1300) / 1000));
+          hero(A, lift);
+          if (wh) hero(Aw, lift, wh);
+        } else {
+          const u = now - t2, fade = Math.max(0, 1 - u / 700), down = RM ? 0 : Math.max(0, 4 - u / 80);
+          rays(RM ? 0 : u / 2600, .17);
+          circle(t, 1, .5 + .5 * fade);
+          if (fade > 0) { const w = Math.round(24 * fade); g.globalAlpha = .4 * fade; g.fillStyle = lite; g.fillRect(cx - w / 2, 0, w, fy); g.globalAlpha = 1; }
+          const bob = RM ? 0 : (Math.floor(u / 320) % 2), img = RM || (Math.floor(u / 1400) % 2 === 0) ? Bc : Bi;
+          hero(img, down + bob);
+          if (!RM && Math.random() < .25) twinkles.push({ x: cx - 26 + Math.random() * 52, y: fy - 54 + Math.random() * 50, life: 14 });
+          for (let i = twinkles.length - 1; i >= 0; i--) { const s = twinkles[i], c = s.life > 7 ? '#ffffff' : GL; px(s.x, s.y, c); if (s.life > 4) { px(s.x - 1, s.y, GL); px(s.x + 1, s.y, GL); px(s.x, s.y - 1, GL); px(s.x, s.y + 1, GL); } if (--s.life <= 0) twinkles.splice(i, 1); }
+          for (let i = conf.length - 1; i >= 0; i--) { const c = conf[i]; c.y += c.vy; c.ph += .08; px(c.x + Math.sin(c.ph) * 1.5, c.y, c.c, c.w, 1 + (Math.floor(c.ph) % 2)); if (c.y > H) conf.splice(i, 1); }
+        }
+        for (let i = parts.length - 1; i >= 0; i--) {
+          const q = parts[i];
+          if (q.out) { q.x += q.vx; q.y += q.vy; q.vy += q.gv; q.life--; }
+          else { const dx = q.tx - q.x, dy = q.ty - q.y, d = Math.hypot(dx, dy) || 1, sp = Math.min(d, 1.2 + (90 - q.life) * .05); q.x += dx / d * sp; q.y += dy / d * sp; q.life--; if (d < 2 || phase === 2) q.life = 0; }
+          px(q.x, q.y, q.c); if (q.life <= 0) parts.splice(i, 1);
+        }
+        present();
+        if (!closing) raf = requestAnimationFrame(frame);
+      }
+      function close() {
+        if (closing) return; closing = true; cancelAnimationFrame(raf); removeEventListener('resize', fit);
+        el.classList.add('out'); setTimeout(() => { el.remove(); done(); }, RM ? 60 : 380);
+      }
+      const act = () => { if (phase === 1) toResult(false); else if (performance.now() - t2 > (RM ? 150 : 500)) close(); };
+      el.addEventListener('click', act);
+      el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); act(); } });
+      if (RM) toResult(false); else sfx('charge');
+      el.focus({ preventScroll: true });
+      raf = requestAnimationFrame(frame);
+      setTimeout(() => { if (!closing && phase === 2 && performance.now() - t2 > 6500) close(); }, RM ? 7000 : T1 + 7000);
+    });
+  }
+
   /* ═════════ 6. 소리(짧은 8비트 효과음, 기본은 끔) ═════════ */
   const SFX = { on: false, ctx: null };
   try { SFX.on = localStorage.getItem('iq-sound') === '1'; } catch (e) { /* 저장 못 해도 됨 */ }
@@ -766,6 +894,9 @@
     door: [['triangle', [[140, .06], [90, .1]], .1]],
     levelup: [['square', [[392, .08], [523, .08], [659, .08], [784, .08], [1047, .25]], .07], ['triangle', [[196, .5]], .08]],
     bow: [['triangle', [[440, .08], [660, .12]], .06]],
+    // 전직: 모이는 소리(올라가는 음) → '빠-바-밤!'(짧게 둘, 길게 하나, 세 겹 화음 + 북)
+    charge: [['triangle', [[220, .14], [262, .14], [330, .14], [392, .14], [440, .14], [523, .14], [659, .14], [784, .14], [880, .14], [1047, .3]], .05], ['noise', [[0, .9], [0, .6]], .015]],
+    fanfare: [['square', [[523, .12], [523, .12], [784, .7]], .07], ['square', [[392, .12], [392, .12], [659, .7]], .045], ['triangle', [[131, .12], [131, .12], [196, .7]], .12], ['noise', [[0, .06], [0, .18], [0, .35]], .05]],
   };
   function sfx(name) {
     if (!SFX.on || !SOUNDS[name]) return;
@@ -804,5 +935,5 @@
     return cv;
   }
 
-  window.World = { HiView, Building, Scene, Camp, gateBG, lobbyBG, roofBG, FLOORS, floorHTML, Walker, scrollArt, unroll, burst, skillFx, banner, sfx, setSound, get sound() { return SFX.on; }, radar, fitInt, sleep, RM };
+  window.World = { HiView, Building, Scene, Camp, gateBG, lobbyBG, roofBG, FLOORS, floorHTML, Walker, scrollArt, unroll, burst, skillFx, banner, jobChange, sfx, setSound, get sound() { return SFX.on; }, radar, fitInt, sleep, RM };
 })();

@@ -10,6 +10,7 @@
   const ICON_EXTRA = ['lock', 'check', 'flag', 'route', 'trophy', 'star', 'alert-triangle', 'info-circle', 'map-2', 'sword', 'school', 'book', 'target', 'device-floppy', 'arrow-right', 'arrow-left', 'list-check', 'users', 'printer', 'upload', 'settings', 'key', 'history', 'circle-check', 'id-badge-2', 'building', 'microscope', 'building-bank'];
   const batchim = w => { const c = String(w).trim().slice(-1).charCodeAt(0); if (c >= 0xac00 && c <= 0xd7a3) return (c - 0xac00) % 28 !== 0; return /[136780LMNR]$/i.test(String(w)); };
   const jo = (w, a, b) => w + (batchim(w) ? a : b);
+  const joRo = w => { const c = String(w).trim().slice(-1).charCodeAt(0); return w + (c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 === 8 ? '로' : batchim(w) ? '으로' : '로'); };
   const fmtTime = iso => { if (!iso) return ''; const d = new Date(iso); if (isNaN(d)) return String(iso); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const App = window.App = { esc, ic, jo, fmtTime, toast, sheet, closeSheet, $ };
   // 학년도 표시(해마다 저절로 바뀜: core.js schoolYear)
@@ -260,7 +261,9 @@
   // 처음으로: 끼운 장비를 모두 빼고 목표 학과도 지움 → 뺀 개수
   function resetAll() {
     const n = resetFrom(S.openFrom);
-    G.target = null; G.ri = 0; G.goalSel = null; G.goalRi = null; G.stage = firstOpenStage(); markDirty();
+    G.target = null; G.ri = 0; G.goalSel = null; G.goalRi = null; G.stage = firstOpenStage();
+    if (G.char && G.char.j) { G.char = Object.assign({}, G.char); delete G.char.j; }   // 스킬을 다 지우면 전직도 풀림
+    markDirty();
     return n;
   }
 
@@ -296,7 +299,7 @@
     G.stage = prog && prog.stage && Core.semKey(prog.stage) && Core.isOpen(S, prog.stage) ? prog.stage : firstOpenStage();
     G.readonly = !r.open; G.dirty = false; G.savedAt = prog ? prog.at : '';
     const src = prog || r.last || r.prev || {};
-    G.char = src.char && typeof src.char === 'object' ? { c: Sprites.CLASSES[src.char.c] ? src.char.c : '', l: +src.char.l || 0, g: +src.char.g || 0 } : null;
+    G.char = src.char && typeof src.char === 'object' ? Object.assign({ c: Sprites.CLASSES[src.char.c] ? src.char.c : '', l: +src.char.l || 0, g: +src.char.g || 0 }, src.char.j && M.byId[src.char.j] ? { j: String(src.char.j) } : {}) : null;
     G.joint = Core.cleanJoint(src.joint); G.floor = 0; G.at = null; G.move = null; G.cdraft = null;
     $('#me').textContent = `${r.me.학년}학년 ${r.me.반}반 ${r.me.번호}번 ${r.me.이름}`;
     setSave(G.readonly ? '둘러보기(고르는 기간 아님)' : prog ? `저장됨 ${fmtTime(prog.at)}` : '');
@@ -396,7 +399,7 @@
     if (cr.basic.over) return `국어·수학·영어가 ${cr.basic.got}학점이다! ${cr.basic.max}학점을 넘으면 안 된다. 하나를 다른 과목으로 바꾸거라.`;
     if (!S.picks.size) return `${floorOf(firstOpenStage())}층 교실에서 ${Core.semName(firstOpenStage())} 스킬부터 익혀 보거라. 가고 싶은 학과가 있으면 '전직 안내'에서 길을 먼저 봐도 좋다.`;
     if (empty) return `아직 빈 칸이 ${empty}개 남았다. 다 채우고 옥상에 오르면 전직할 수 있는 학과를 세어 주마.`;
-    return '칸을 다 채웠구나! 옥상으로 올라가 전직할 수 있는 학과를 보고, 마음에 들면 내거라.';
+    return '칸을 다 채웠구나! 옥상으로 올라가 마음에 드는 학과로 전직하고, 결과를 내거라.';
   }
   // 학교 지도 위 모자 한마디(그림은 캔버스라 그린 뒤 붙임)
   function mountHint() {
@@ -541,9 +544,9 @@
   });
   function confirmRestart() {
     if (G.readonly) return toast('지금은 고르는 기간이 아니에요');
-    const n = S.picks.size, tgt = G.target && M.byId[G.target];
+    const n = S.picks.size, tgt = G.target && M.byId[G.target], jm = jobOf();
     sheet(`<h2>${ic('history', '#24407a')} 처음으로 돌아갈까요?</h2>
-      <p>${n ? `익힌 스킬 <b>${n}개</b>를 모두 지우고` : '익힌 스킬은 없어요.'}${tgt ? ` 전직 목표(${esc(tgt.n)})도 지워요.` : n ? '요.' : ''} ${floorOf(firstOpenStage())}층 ${esc(Core.semName(firstOpenStage()))}부터 다시 골라요. 캐릭터(계열)와 공동 교육과정은 그대로예요.</p>
+      <p>${n ? `익힌 스킬 <b>${n}개</b>를 모두 지우고` : '익힌 스킬은 없어요.'}${tgt ? ` 전직 목표(${esc(tgt.n)})도 지워요.` : n ? '요.' : ''}${jm ? ` 전직(${esc(jobTitle(jm))})도 풀려요.` : ''} ${floorOf(firstOpenStage())}층 ${esc(Core.semName(firstOpenStage()))}부터 다시 골라요. 캐릭터(계열)와 공동 교육과정은 그대로예요.</p>
       ${ME.change ? `<p class="note">${esc(Core.semName(prevSem(ME.openFrom)))}까지 실제로 들은 과목은 그대로예요.</p>` : ''}
       ${ME.last ? '<p class="note">이미 낸 결과는 다시 내기 전까지 그대로 남아요.</p>' : ''}
       <div class="acts"><button class="pxbtn red" type="button" data-ok>응, 처음부터</button><button class="pxbtn plain" type="button" data-no>그만두기</button></div>`);
@@ -563,19 +566,51 @@
     // 졸업 후: 하는 일(앞 8개, 나머지는 노선도·진로 보기에서) + 일하는 곳(기업·산업체, 공공기관) — 2026-12-05 선생님: 화학과 직업이 둘뿐이라 너무 적음
     const jobs = m.jobs.length ? m.jobs : m.j, JN = 8, more = jobs.length - JN;
     const where = [['기업', '일하는 곳'], ['공공', '공공기관']].filter(p => m.paths[p[0]]);
+    // 옥상(전직의 장소)에서만: 조건을 채운 학과는 '이 학과로 전직하기', 모자라면 몇 개 더 필요한지(2026-12-05 선생님 요청)
+    const onRoof = /^#\/roof/.test(location.hash), canJob = !!(f.tot && !f.missing), isJob = !!(G.char && G.char.j === m.id);
+    const jobRow = !onRoof ? '' : isJob ? `<p class="jc-here">${ic('crown', '#b87d12')} 지금 이 학과로 전직해 있어요 · <b>${esc(jobTitle(m))}</b></p>`
+      : canJob ? (G.readonly ? '<p class="note">지금은 고르는 기간이 아니라 전직할 수 없어요.</p>' : `<button class="pxbtn jc-go" type="button" data-act="jobchange">${ic('sparkles', '#1a1230')} 이 학과로 전직하기!</button>`)
+      : `<p class="note">${f.tot ? `스킬 ${f.missing}개를 더 익히면 이 학과로 전직할 수 있어요. 지금은 전직 목표로 정해 둘 수 있어요.` : '이 학과는 아직 전직 조건(권장과목 안내)이 없어요.'}</p>`;
     sheet(`<h2>${ic(m.ic, '#24407a', 'x2')} ${esc(m.n)}</h2>
       <div class="chips"><span class="chip tag f-${esc(m.f)}">${esc(FIELD[m.f] || m.f)}</span><span class="chip">${f.missing ? `스킬 ${f.missing}개 더 필요` : f.tot ? '지금 스킬로 전직 가능' : ''}</span></div>
       <p>${esc(m.d || '학과 소개 준비 중이에요.')}</p>
       <dl>${m.cs.length || m.s.length ? `<dt>대학에서 배우는 것</dt><dd>${(m.cs.length ? m.cs.map(c => c.n) : m.s).map(esc).join(' · ')}</dd>` : ''}${jobs.length ? `<dt>졸업 후 하는 일</dt><dd>${jobs.slice(0, JN).map(esc).join(' · ')}${more > 0 ? ` <span class="jmore">외 ${more}개</span>` : ''}</dd>` : ''}${where.map(p => `<dt>${p[1]}</dt><dd>${esc(m.paths[p[0]])}</dd>`).join('')}${m.fit ? `<dt>이런 학생에게</dt><dd>${esc(m.fit)}</dd>` : ''}</dl>
-      <div class="acts"><a class="pxbtn" href="#/goal/${encodeURIComponent(m.id)}">${ic('route', '#1a1230')} 노선도·진로 보기</a><button class="pxbtn ${G.target === m.id ? 'green' : 'plain'}" type="button" data-act="settarget">${G.target === m.id ? '★ 전직 목표' : '전직 목표로 정하기'}</button></div>
+      ${jobRow}
+      <div class="acts"><a class="pxbtn${onRoof && canJob && !isJob ? ' plain' : ''}" href="#/goal/${encodeURIComponent(m.id)}">${ic('route', '#1a1230')} 노선도·진로 보기</a><button class="pxbtn ${G.target === m.id ? 'green' : 'plain'}" type="button" data-act="settarget">${G.target === m.id ? '★ 전직 목표' : '전직 목표로 정하기'}</button></div>
       <p class="src">${srcLine(m)}<br>권장과목은 지원 자격이 아니라 평가 참고예요.</p>`);
     $('#sheetBody').onclick = e => {
+      if (e.target.closest('[data-act="jobchange"]')) { askJob(m, f); return; }
       if (e.target.closest('a[href^="#/goal"]')) closeSheet();
       if (e.target.closest('[data-act="settarget"]')) {
         if (G.target === m.id) { G.target = null; toast('전직 목표를 지웠어요'); } else { G.target = m.id; G.ri = f.ri || 0; toast(`${jo(m.n, '을', '를')} 전직 목표로 정했어요`); sfx('levelup'); }
         markDirty(); closeSheet(); if (/^#\/(roof|goal|stage|map)/.test(location.hash)) route(true);
       }
     };
+  }
+
+  /* ───────── 전직(옥상): 확인 → 의식(마법진·빛기둥·번쩍·팡파르) → 망토 단 새 모습 ─────────
+   * 전직한 학과는 G.char.j(시트 '캐릭터' 칸 끝 '…:chem')에 저장, 전직 목표도 그 학과로. 진로는 바뀔 수 있으니 언제든 다시 전직. */
+  function askJob(m, f) {
+    const cur = jobOf(), t = jobTitle(m);
+    sheet(`<h2>${ic(m.ic, '#24407a', 'x2')} ${esc(joRo(m.n))} 전직할까요?</h2>
+      <p>${cur ? `지금은 <b>${esc(jobTitle(cur))}</b>예요. ` : ''}전직하면 <b>${esc(jo(t, '이', '가'))}</b> 되고, 망토와 배지가 생겨요. ${esc(jo(m.n, '은', '는'))} 전직 목표로도 정해져요.</p>
+      <p class="note">진로는 나중에 바뀌어도 괜찮아요. 언제든 옥상에서 다시 전직할 수 있어요.</p>
+      <div class="acts"><button class="pxbtn jc-go" type="button" data-ok>${ic('sparkles', '#1a1230')} 전직하기!</button><button class="pxbtn plain" type="button" data-no>조금 더 둘러볼게요</button></div>`);
+    $('#sheetBody').onclick = e => {
+      if (e.target.closest('[data-no]')) return openMajor(m.id);
+      if (e.target.closest('[data-ok]')) doJob(m, f);
+    };
+  }
+  async function doJob(m, f) {
+    if (G.readonly || G.jcBusy) return;
+    G.jcBusy = true; closeSheet();
+    const from = meSprite(), to = Object.assign({}, from, { cape: capeOf(m) });
+    G.char = Object.assign({ c: '', l: 0, g: 1 }, G.char || {}, { j: m.id });
+    G.target = m.id; G.ri = f.ri || 0; markDirty(); hud();
+    try { await World.jobChange({ from, to, col: Sprites.CLASSES[capeOf(m)].t, sub: jobTitle(m), iconHTML: ic(m.ic, '#ffe08a', 'x2') }); }
+    finally { G.jcBusy = false; }
+    G.jcJust = m.id; G.move = null;
+    if (/^#\/roof/.test(location.hash)) route(true); else location.hash = '#/roof';
   }
 
   /* ───────── 학과·노선도 ───────── */
@@ -851,7 +886,8 @@
   function buildResult(e) {
     const el = $('#result');
     const nOpen = e.open.length;
-    el.innerHTML = `<h2>지금 스킬로 전직할 수 있는 길 <b>${nOpen}갈래</b></h2>
+    const jm = jobOf();
+    el.innerHTML = `<h2>지금 스킬로 전직할 수 있는 길 <b>${nOpen}갈래</b></h2>${jm ? `<p class="jc-here">${ic('crown', '#b87d12')} 전직: <b>${esc(jobTitle(jm))}</b></p>` : ''}
       <p class="hint">같은 과목으로 여러 학과에 갈 수 있어요. 여기 나온 길 중 하나로 정해진 게 아니에요. 누르면 학과 소개를 봐요.</p>
       ${e.fields.map(g => `<div class="grp"><span class="tag f-${esc(g.f)}">${esc(FIELD[g.f] || g.f)}</span>${g.list.map(x => `<button type="button" class="m pxbox" data-major="${esc(x.m.id)}">${esc(x.m.n)}</button>`).join('')}</div>`).join('') || '<p class="note">아직 열린 길이 없어요. 아래 한두 과목만 더하면 열리는 길을 보세요.</p>'}
       <h3>한두 과목만 더하면 열리는 길</h3>
@@ -886,6 +922,9 @@
       setMode('think'); $('#result').hidden = false;
       await line(e.near.length ? `아직 활짝 열린 길은 없지만, 한두 과목만 더하면 열리는 길이 ${e.near.length}개 있구나.` : '아직 열린 길이 보이지 않는구나. 목표 학과를 정하고 노선도를 따라가 보거라.', { g });
     }
+    { const jm = jobOf(), jf = jm && Core.best(M, S, jm, null, 'miss');
+      if (jm) await line(`그 망토를 보니 ${joRo(jm.n)} 전직했구나. 흥, 어울린다고 한 적은 없다.${jf && jf.tot && jf.missing ? ` 그런데 지금 스킬로는 ${jm.n}에 ${jf.missing}개가 모자라다. 옥상에서 다시 살펴보거라.` : ''}`, { g, mode: jf && jf.missing ? 'think' : 'happy' });
+      else if (e.open.length) await line('옥상에서 마음에 드는 학과로 전직할 수도 있다. 안 해도 제출은 된다.', { g, mode: 'idle' }); }
     if (empty) await line(`그리고 아직 빈 칸이 ${empty}개 남았다. 칸을 다 채워야 제출이 의미가 있지.`, { g, mode: 'idle' });
     if (cr.basic.over) await line(`잠깐! 국어·수학·영어가 ${cr.basic.got}학점이다. ${cr.basic.max}학점을 넘으면 안 된다. 담임 선생님과 상의해 하나를 바꾸거라.`, { g, mode: 'puzzled' });
     const last = ME.last;
@@ -948,7 +987,11 @@
   };
   const FLOOR_T = { 1: '중앙 현관', 2: '1학년 · 기본 스킬', 3: '2학년 · 선택 스킬', 4: '3학년 · 선택 스킬', 5: '특별실 · 모험 기록', 6: '옥상 · 전직의 장소' };
   const floorOf = k => Math.min(4, Math.max(2, +String(k || '2')[0] + 1));
-  const meSprite = () => ({ look: G.char ? G.char.l : 0, cls: G.char ? G.char.c : '' });
+  // 전직한 학과(옥상에서 고름): 망토 색은 그 학과 계열, 칭호는 '화학과 탐구자'
+  const jobOf = () => { const j = G.char && G.char.j; return j && M && M.byId[j] ? M.byId[j] : null; };
+  const capeOf = m => Sprites.CLASSES[m.f] ? m.f : '';
+  const jobTitle = m => `${m.n} ${Sprites.CLASSES[capeOf(m)].job}`;
+  const meSprite = () => { const jm = jobOf(); return Object.assign({ look: G.char ? G.char.l : 0, cls: G.char ? G.char.c : '' }, jm ? { cape: capeOf(jm) } : {}); };
   const sfx = n => World.sfx(n);
   const gameHome = () => G.char ? '#/floor/' + floorOf(G.stage) : '#/char/new';
   const jointOf = k => (G.joint && G.joint[k]) || [];
@@ -962,7 +1005,7 @@
   function hud() {
     const box = $('#me'); if (!box || !ME || !M) return;
     const cr = Core.credits(M, S), ch = G.char || { c: '', l: 0 }, C = Sprites.CLASSES[ch.c] || Sprites.CLASSES[''], jc = jointTotal();
-    box.innerHTML = `<canvas class="hud-face" width="16" height="13" aria-hidden="true"></canvas><span class="hud-t"><b>${esc(ME.me.이름)}</b><small>${esc(FIELD[ch.c] || '')} · ${esc(C.job)}</small></span>
+    box.innerHTML = `<canvas class="hud-face" width="16" height="13" aria-hidden="true"></canvas><span class="hud-t"><b>${esc(ME.me.이름)}</b><small>${jobOf() ? `★ ${esc(jobTitle(jobOf()))}` : `${esc(FIELD[ch.c] || '')} · ${esc(C.job)}`}</small></span>
       <span class="hud-exp" aria-label="이수 학점 ${cr.total.got}/${cr.total.planned}"><small>EXP</small>${bar(cr.total.got, cr.total.planned)}<small>${cr.total.got}${jc ? `+${jc}` : ''}/${cr.total.planned}</small></span>`;
     const g = box.querySelector('canvas').getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(Sprites.student(meSprite()), 0, 0, 16, 13, 0, 0, 16, 13);
   }
@@ -1364,16 +1407,18 @@
 
   /* ───── 옥상: 전직 ───── */
   function jobCard(m, miss, need) {
-    return `<button type="button" class="job ${G.target === m.id ? 'me' : ''} ${miss ? 'near' : ''}" data-major="${esc(m.id)}">${ic(m.ic, '#1a1230', 'x2')}<b>${esc(m.n)}</b><small>${miss ? `+ ${need.map(esc).join(', ')}` : G.target === m.id ? '★ 전직 목표' : esc(FIELD[m.f] || m.f)}</small></button>`;
+    const isJob = !!(G.char && G.char.j === m.id);
+    return `<button type="button" class="job ${G.target === m.id ? 'me' : ''} ${isJob ? 'jc' : ''} ${miss ? 'near' : ''}" data-major="${esc(m.id)}">${ic(m.ic, '#1a1230', 'x2')}<b>${esc(m.n)}</b><small>${miss ? `+ ${need.map(esc).join(', ')}` : isJob ? '♛ 전직함' : G.target === m.id ? '★ 전직 목표' : esc(FIELD[m.f] || m.f)}</small></button>`;
   }
   function vRoof() {
     G.floor = 6;
-    const e = Core.ending(M, S), my = G.char && G.char.c;
+    const e = Core.ending(M, S), my = G.char && G.char.c, jm = jobOf(), jf = jm && Core.best(M, S, jm, null, 'miss');
     const groups = e.fields.slice().sort((a, b) => (b.f === my) - (a.f === my));
+    const now = jm ? `<div class="jc-now">${ic(jm.ic, '#ffe08a', 'x2')}<span>지금 전직: <b>${esc(jobTitle(jm))}</b>${jf && jf.tot && jf.missing ? `<small>지금 스킬로는 ${esc(jm.n)}에 스킬 ${jf.missing}개가 모자라요. 스킬을 다시 익히거나 다른 학과로 다시 전직할 수 있어요.</small>` : '<small>다른 학과가 끌리면 언제든 다시 전직할 수 있어요.</small>'}</span></div>` : '';
     return `<section class="roof"><div class="roof-stage pxbox" id="roofStage"></div>
       <div class="cut-dlg pxbox roof-dlg" id="roofDlg" role="button" tabindex="0" aria-label="다음 말 보기"><span class="who pxbox" id="roofWho">교장선생님</span><p id="roofSay" aria-live="polite"></p><i class="nx" id="roofNx" hidden>▼</i></div>
       <section class="win jobs-win"><h2>${ic('trophy', '#ffe08a')} 전직할 수 있는 학과 <small class="roof-n">${e.open.length ? `열린 길 ${e.open.length}갈래!` : '아직 열린 길이 없어요'}</small></h2>
-        <p class="note">같은 스킬로 여러 학과에 갈 수 있어요. 하나로 정해진 게 아니에요. 학과를 누르면 두루마리가 펼쳐지고, 마음에 드는 학과를 전직 목표로 정할 수 있어요.</p>
+        ${now}<p class="note">같은 스킬로 여러 학과에 갈 수 있어요. 하나로 정해진 게 아니에요. 학과를 누르면 두루마리가 펼쳐지고, 열린 학과는 <b>'이 학과로 전직하기'</b>로 전직할 수 있어요.</p>
         ${groups.map(gr => `<div class="jgrp"><span class="tag f-${esc(gr.f)}">${esc(FIELD[gr.f] || gr.f)}${gr.f === my ? ' ★ 내 계열' : ''}</span><div class="jobs">${gr.list.map(x => jobCard(x.m)).join('')}</div></div>`).join('') || '<p>스킬을 더 익히면 열리는 학과가 나타나요.</p>'}
         <h3>한두 스킬만 더 익히면 열리는 길</h3><div class="jobs">${e.near.slice(0, 10).map(x => jobCard(x.m, x.f.missing, x.need)).join('') || '<p class="note">없음</p>'}</div>
         <div class="acts"><a class="pxbtn" href="#/ending">${ic('trophy', '#1a1230')} 결과 내기(제출) ▶</a><button class="pxbtn plain" type="button" data-go="5">▼ 5층으로 내려가기</button></div>
@@ -1388,14 +1433,27 @@
     const hat = sc.add({ kind: 'hat', mini: true, x: 42, y: 45, face: 'idle' });   // 작은 모자가 교장선생님 어깨 옆에 둥둥
     const cheer = async () => { me.dir = 'front'; me.pose = e.open.length ? 'cheer' : 'idle'; if (e.open.length) { sc.sparkle(80, 66, 30); sfx('levelup'); World.banner(`열린 길 ${e.open.length}갈래!`, '옥상 · 전직의 장소'); } };
     const nm = ME.me.이름, n = e.open.length, my = G.char && G.char.c, myOpen = my && e.fields.some(x => x.f === my);
+    const jm = jobOf(), jf = jm && Core.best(M, S, jm, null, 'miss'), jShort = jf && jf.tot && jf.missing;
+    let just = null;
+    if (jm && G.jcJust === jm.id) {   // 막 전직하고 돌아옴: 망토 단 모습으로 만세
+      G.jcJust = null;
+      me.dir = 'front'; me.pose = 'cheer'; sc.sparkle(80, 66, 30);
+      just = [
+        ['교장선생님', `축하해요! 오늘부터 ${nm} 학생은 ${jobTitle(jm)}예요.`, () => { pr.pose = 'wave'; hat.face = 'announce'; }],
+        ['길잡이 모자', '흥, 망토가 제법 어울리는구나. 그래도 진로는 바뀔 수 있는 법이다. 다른 학과가 끌리면 언제든 다시 전직하거라.', () => { pr.pose = 'idle'; hat.face = 'happy'; me.pose = 'idle'; }],
+        ['교장선생님', `다 됐으면 '결과 내기'를 눌러 담임 선생님께 결과를 내요.`, () => { pr.pose = 'wave'; hat.face = 'idle'; }],
+      ];
+    }
     const talk = [
       ['교장선생님', `${nm} 학생, 옥상까지 올라왔군요! 여기가 전직의 장소예요.`, () => { pr.pose = 'wave'; }],
       ['길잡이 모자', n ? `흠, 익힌 스킬로 갈 수 있는 학과가 ${n}갈래나 되는구나.${myOpen ? ` ${FIELD[my]} 학과를 맨 앞에 두었다.` : ''} 아래 카드를 하나씩 펼쳐 보거라.`
         : `흠… 아직 열린 길이 없구나. 실망하긴 이르다. 한두 스킬만 더 익히면 열리는 학과부터 살펴보거라.`, () => { pr.pose = 'idle'; hat.face = n ? 'announce' : 'think'; }],
-      ['교장선생님', `어느 길로 갈지는 ${nm} 학생이 정하는 거예요. 마음에 드는 학과를 눌러 전직 목표로 정해 보세요.`, () => { hat.face = 'idle'; pr.pose = 'wave'; }],
+      jm ? ['교장선생님', `지금은 ${jobTitle(jm)}예요.${jShort ? ` 그런데 지금 스킬로는 ${jm.n}에 스킬 ${jf.missing}개가 모자라요.` : ''} 다른 학과가 끌리면 그 카드를 눌러 다시 전직해도 괜찮아요.`, () => { hat.face = jShort ? 'think' : 'idle'; pr.pose = 'wave'; }]
+        : ['교장선생님', `어느 길로 갈지는 ${nm} 학생이 정하는 거예요. 마음에 드는 학과를 눌러 전직해 보세요.`, () => { hat.face = 'idle'; pr.pose = 'wave'; }],
       ['길잡이 모자', `다 둘러봤으면 '결과 내기'를 누르거라. 투덜거려도 끝까지 봐 주마.`, () => { pr.pose = 'idle'; hat.face = 'happy'; }],
     ];
-    (mv && !RM ? sc.walk(me, 72, 62, 1300, 'side') : Promise.resolve()).then(cheer).then(() => roofTalk(sc, [me, pr, hat], talk));
+    if (just) roofTalk(sc, [me, pr, hat], just);
+    else (mv && !RM ? sc.walk(me, 72, 62, 1300, 'side') : Promise.resolve()).then(cheer).then(() => roofTalk(sc, [me, pr, hat], talk));
     // 학과 카드가 캐릭터에서 날아 나옴
     const r0 = st.getBoundingClientRect(), ox = r0.left + r0.width / 2, oy = r0.top + r0.height * 0.7;
     document.querySelectorAll('.roof .job').forEach((j, i) => { const r = j.getBoundingClientRect(); j.style.setProperty('--fx', Math.round(ox - r.left - r.width / 2) + 'px'); j.style.setProperty('--fy', Math.round(oy - r.top - r.height / 2) + 'px'); j.style.animationDelay = (RM ? 0 : 300 + i * 70) + 'ms'; j.classList.add('fly'); });

@@ -285,6 +285,13 @@ button.chip{min-width:44px;justify-content:center}
 .job.near{background:#ece8f8;box-shadow:0 -3px 0 0 var(--ink),0 3px 0 0 var(--ink),-3px 0 0 0 var(--ink),3px 0 0 0 var(--ink),inset 0 0 0 3px #8f86e0}
 .job.near small{color:#5a4fb3}
 .job.fly{animation:fly .6s steps(8) both}
+.job.jc{background:var(--gold-l);box-shadow:0 -3px 0 0 var(--ink),0 3px 0 0 var(--ink),-3px 0 0 0 var(--ink),3px 0 0 0 var(--ink),inset 0 0 0 4px var(--gold-d),0 0 0 7px var(--gold)}
+.job.jc small{color:#8a5a00;font-weight:700}
+.jc-now{display:flex;align-items:center;gap:12px;margin:4px 0 10px;padding:10px 14px;background:#1a1230;color:#fff;box-shadow:0 0 0 3px var(--gold),0 0 0 6px var(--ink)}
+.jc-now b{color:var(--gold-l);font-size:18px}.jc-now small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.jc-here{margin:12px 0 0;padding:8px 10px;background:#fff3c4;box-shadow:inset 0 0 0 2px var(--gold-d);color:var(--ink)}
+.pxbtn.jc-go{font-size:18px;padding:12px 20px;margin-top:12px;animation:jcGlow 1.4s steps(2) infinite}
+@keyframes jcGlow{50%{filter:brightness(1.18)}}
 @keyframes fly{from{transform:translate(var(--fx,0),var(--fy,0)) scale(.2);opacity:0}30%{opacity:1}to{transform:none;opacity:1}}
 @keyframes bob{50%{transform:translateY(-3px)}}
 @media (max-width:560px){.jobs{grid-template-columns:repeat(2,minmax(0,1fr))}.roof-title b{font-size:22px}}
@@ -315,9 +322,34 @@ button.chip{min-width:44px;justify-content:center}
 @keyframes bnIn{from{clip-path:inset(0 50% 0 50%)}to{clip-path:inset(0 0 0 0)}}
 @keyframes bnOut{to{clip-path:inset(50% 0 50% 0);opacity:.4}}
 
+/* 전직 의식(옥상): 마법진·빛기둥 장면 + '전직 완료!' */
+.fx-job{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px;background:#0d0a1ef2;color:#fff;cursor:pointer;animation:jcIn .35s steps(4) both;outline:none}
+.fx-job .jc-stage{position:relative;display:flex;justify-content:center}
+.fx-job canvas{position:relative;z-index:1;display:block;box-shadow:0 0 0 4px var(--gold),0 0 0 8px var(--ink)}
+.fx-job .jc-rays{position:absolute;left:50%;top:50%;width:150%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;opacity:0;pointer-events:none;
+  background:repeating-conic-gradient(#ffe08a40 0 9deg,transparent 9deg 24deg);-webkit-mask:radial-gradient(circle,#000 22%,transparent 62%);mask:radial-gradient(circle,#000 22%,transparent 62%)}
+.fx-job.on .jc-rays{opacity:1;animation:jcSpin 2.4s steps(12) infinite}
+.fx-job .jc-txt{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:84px;text-align:center;opacity:0}
+.fx-job.on .jc-txt{opacity:1;animation:jcPop .5s steps(5) both}
+.fx-job .jc-txt b{font-family:'Galmuri14',monospace;font-weight:400;font-size:40px;line-height:1.1;color:var(--gold-l);text-shadow:3px 3px 0 var(--ink),-2px -2px 0 #b9821c}
+.fx-job .jc-txt span{display:flex;align-items:center;gap:8px;padding:6px 14px;background:#1a1230;box-shadow:0 0 0 3px var(--gold),0 0 0 6px var(--ink);font-size:20px}
+.fx-job .jc-txt em{font-style:normal}
+.fx-job .jc-skip{margin:0;font-size:13px;color:var(--muted);visibility:hidden}
+.fx-job.hint .jc-skip{visibility:visible;animation:blink 1.2s steps(2) infinite}
+.fx-job .jc-flash{position:fixed;inset:0;background:#fffbea;opacity:0;pointer-events:none}
+.fx-job .jc-flash.go{animation:jcFlash .5s ease-out both}
+.fx-job.out{animation:jcOut .35s steps(4) both}
+@keyframes jcIn{from{opacity:0}to{opacity:1}}
+@keyframes jcOut{to{opacity:0}}
+@keyframes jcSpin{to{transform:translate(-50%,-50%) rotate(48deg)}}
+@keyframes jcPop{0%{transform:scale(2.2);opacity:0}60%{transform:scale(.92);opacity:1}100%{transform:scale(1)}}
+@keyframes jcFlash{0%{opacity:0}12%{opacity:.85}100%{opacity:0}}
+@media (max-width:560px){.fx-job .jc-txt b{font-size:32px}.fx-job .jc-txt span{font-size:17px}}
+
 @media (prefers-reduced-motion:reduce){
   .fp-room.on,.fp-room.r-stairs,.roof-title b,.cbtn[aria-pressed="true"]::after,.fx-skill .rays{animation:none}
   .job.fly,.fx-skill,.fx-banner{animation-duration:.01s}
+  .fx-job,.fx-job.on .jc-txt,.fx-job.out{animation-duration:.01s}.fx-job.on .jc-rays,.fx-job.hint .jc-skip,.pxbtn.jc-go{animation:none}
 }
 /* 높이가 낮은 가로 화면(휴대폰 가로): 머리줄을 한 줄로 */
 @media (max-height:500px) and (orientation:landscape){

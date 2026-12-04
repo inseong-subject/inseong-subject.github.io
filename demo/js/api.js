@@ -46,7 +46,7 @@
     const save = s => LS.set('iq-demo', s);
     // 가짜 반 학생들의 제출(처음 한 번 만듦)
     async function fakeSubs() {
-      const s = store(); if (s.fake) return s;
+      const s = store(); if (s.fake >= 2) return s;   // 2: 전직 학과가 든 가짜 제출(2026-12-05)로 한 번 다시 만듦
       const sd = await getSeed(), M = Core.buildModel(sd, { year: 2026 });
       roster().forEach((r, i) => {
         if (r.번호 % 4 === 0 || r.학번 === '10101' || r.학번 === '20101') return;
@@ -54,9 +54,9 @@
         const T = Core.makeState(M, {});
         T.picks = Core.routePicks(M, T, m, 0).picks;
         const day = `2026-12-0${(r.번호 % 3) + 1}T${pad(9 + r.번호 % 8)}:${pad((r.번호 * 13) % 60)}:00`;
-        s.subs[r.학번] = [{ 회차: '1차 선택', at: day, sems: Core.toSems(M, T), top: m.n, char: { c: m.f, l: r.번호 % 4, g: 1 }, joint: r.번호 % 5 === 1 ? '3학년 1학기 인공지능 기초(3)' : '' }];
+        s.subs[r.학번] = [{ 회차: '1차 선택', at: day, sems: Core.toSems(M, T), top: m.n, char: Object.assign({ c: m.f, l: r.번호 % 4, g: 1 }, r.번호 % 3 ? { j: m.id } : {}), joint: r.번호 % 5 === 1 ? '3학년 1학기 인공지능 기초(3)' : '' }];
       });
-      s.fake = 1; save(s); return s;
+      s.fake = 2; save(s); return s;
     }
     const tokens = { student: null, staff: null };
     async function call(a, p) {
