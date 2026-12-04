@@ -227,6 +227,11 @@
         if (a.hidden) return;
         const fr = a.walking ? Math.floor(now / 130) % 4 : (a.pose === 'wave' ? Math.floor(now / 300) % 2 : 0);
         const bob = !a.walking && a.pose === 'idle' && Math.floor(now / 600) % 2 ? 1 : 0;
+        if (a.kind === 'hat') {   // 길잡이 모자(로그인 화면의 그 모자): 공중에 둥둥
+          g.globalAlpha = a.alpha == null ? 1 : a.alpha;
+          Sprites.draw(g, Pixel.makeHat(Pixel.FACE[a.face] || Pixel.FACE.idle), a.x, a.y + (RM ? 0 : [0, -1, -2, -1][Math.floor(now / 260) % 4]));
+          g.globalAlpha = 1; return;
+        }
         const img = a.kind === 'principal' ? Sprites.principal(a.pose, fr) : Sprites.student(Object.assign({}, a.me, { dir: a.dir, pose: a.walking ? 'walk' : a.pose, f: fr }));
         g.globalAlpha = a.alpha == null ? 1 : a.alpha;
         Sprites.draw(g, img, a.x, a.y + bob, 1, a.flip);

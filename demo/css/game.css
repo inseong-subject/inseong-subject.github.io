@@ -138,6 +138,9 @@ body.cine #tabs{display:none}
 .fp-room.r-skill.new{background:#fff3c4}
 .fp-room.r-skill.part{background:#ffd9a8}
 .fp-room.r-skill.part .bd{background:var(--warn);color:#fff}
+.fp-room.r-skill.wait{background:#dcd8cf;animation:none;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 6px #8a8478}
+.fp-room.r-skill.wait .bd{background:#5a5468;color:#fff}
+.fp-room.r-skill.wait .rn,.fp-room.r-skill.wait small{color:#5a5468}
 .fp-room.r-skill.done,.fp-room.r-info.done,.fp-room.r-record{background:#c7f2d6;animation:none;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 6px var(--ok)}
 .fp-room.r-skill.done .bd,.fp-room.r-info .bd{background:var(--ok);color:#fff}
 .fp-room.r-joint{background:#e3dcff;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 6px #8f86e0}
@@ -298,3 +301,10 @@ button.chip{min-width:44px;justify-content:center}
 .retbar{max-width:1240px;margin:0 auto;padding:0 max(20px,env(safe-area-inset-left)) 6px}
 .retbar[hidden]{display:none}
 .retbar .pxbtn{min-height:44px}
+
+/* 옥상 대화(교장선생님·길잡이 모자) */
+.roof-dlg{margin:14px 0 26px;min-height:112px}
+.roof-dlg .nx{position:absolute;right:14px;bottom:8px;font-style:normal;color:var(--gold-l);animation:bob .8s steps(2) infinite}
+.roof-dlg:focus-visible{outline:3px dashed #fff;outline-offset:4px}
+.jobs-win h2 .roof-n{color:var(--gold-l)}
+@media (prefers-reduced-motion:reduce){.roof-dlg .nx{animation:none}}
