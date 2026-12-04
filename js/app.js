@@ -1,4 +1,5 @@
-/* 학생 화면: 로그인(모자) → 월드맵 → 장비창(학기 스테이지) → 학과·노선도 → 학점표 → 엔딩·제출
+/* 학생 화면: 로그인(모자) → 캐릭터(계열=직업) → 정문 → 학교(층=학년, 교실=스킬 블록) → 옥상(전직) → 엔딩·제출
+ * 과목 = 스킬, 계열 = 직업, 학과 = 전직, 학년 = 층(2층 1학년 · 3층 2학년 · 4층 3학년)
  * 계산은 core.js, 그림은 pixel.js, 서버는 api.js. */
 (function () {
   'use strict';
@@ -6,7 +7,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ic = (n, col, cls) => Pixel.iconHTML(n, col, cls);
   const RM = Pixel.RM;
-  const ICON_EXTRA = ['lock', 'check', 'flag', 'route', 'trophy', 'star', 'alert-triangle', 'info-circle', 'map-2', 'sword', 'school', 'book', 'target', 'device-floppy', 'arrow-right', 'arrow-left', 'list-check', 'users', 'printer', 'upload', 'settings', 'key', 'history', 'circle-check', 'id-badge-2'];
+  const ICON_EXTRA = ['lock', 'check', 'flag', 'route', 'trophy', 'star', 'alert-triangle', 'info-circle', 'map-2', 'sword', 'school', 'book', 'target', 'device-floppy', 'arrow-right', 'arrow-left', 'list-check', 'users', 'printer', 'upload', 'settings', 'key', 'history', 'circle-check', 'id-badge-2', 'building', 'microscope', 'building-bank'];
   const batchim = w => { const c = String(w).trim().slice(-1).charCodeAt(0); if (c >= 0xac00 && c <= 0xd7a3) return (c - 0xac00) % 28 !== 0; return /[136780LMNR]$/i.test(String(w)); };
   const jo = (w, a, b) => w + (batchim(w) ? a : b);
   const fmtTime = iso => { if (!iso) return ''; const d = new Date(iso); if (isNaN(d)) return String(iso); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -20,8 +21,11 @@
   let toastTO = 0;
   function toast(t, ms = 2800) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastTO); toastTO = setTimeout(() => el.hidden = true, ms); }
   let sheetBack = null;
-  function sheet(html, onClose) {
-    $('#sheetBody').innerHTML = html; $('#sheet').hidden = false; sheetBack = document.activeElement; App.onSheetClose = onClose || null;
+  function sheet(html, onClose, cls) {
+    const was = !$('#sheet').hidden;
+    $('#sheetBody').innerHTML = html; $('#sheet').hidden = false; if (!was) sheetBack = document.activeElement; App.onSheetClose = onClose || null;
+    const box = $('#sheet .sheet'); box.className = 'sheet pxbox scroll' + (cls ? ' ' + cls : ''); $('#sheetBody').scrollTop = 0;
+    if (window.World) World.unroll(box);
     setTimeout(() => { const f = $('#sheetBody').querySelector('button,a,input,select'); (f || $('#sheetClose')).focus({ preventScroll: true }); }, 30);
   }
   function closeSheet() { if ($('#sheet').hidden) return; $('#sheet').hidden = true; const f = App.onSheetClose; App.onSheetClose = null; if (f) f(); if (sheetBack && sheetBack.focus) sheetBack.focus({ preventScroll: true }); }
@@ -31,7 +35,7 @@
 
   /* ───────── 상태 ───────── */
   let BOOT = null, M = null, S = null, ME = null;
-  const G = { target: null, ri: 0, stage: '2-1', readonly: false, saving: false, dirty: false, savedAt: '', goalSel: null, goalRi: null, field: '전체', q: '' };
+  const G = { target: null, ri: 0, stage: '2-1', readonly: false, saving: false, dirty: false, savedAt: '', goalSel: null, goalRi: null, q: '', char: null, joint: {}, floor: 0, at: null, move: null, walking: false, ret: null };
   App.state = () => ({ M, S, ME, G, BOOT });
 
   /* ───────── 모자 화면(로그인·엔딩) ───────── */
@@ -89,7 +93,7 @@
       if (e === ABORT) return;
       console.error(e); formEl.hidden = true; moreEl.hidden = true; scene.typing = false;
       sayEl.textContent = '앗, 문제가 생겼어요: ' + (e.message || e);
-      choose([ME && M && S ? '월드맵으로' : '처음으로 ↺'], g).then(() => { if (ME && M && S) enterGame('#/map'); else { ME = null; begin(g2 => loginFlow(g2, { fast: true })); } }).catch(() => {});
+      choose([ME && M && S ? '학교 지도로' : '처음으로 ↺'], g).then(() => { if (ME && M && S) enterGame('#/map'); else { ME = null; begin(g2 => loginFlow(g2, { fast: true })); } }).catch(() => {});
     });
   }
   if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (document.activeElement === inEl) inEl.scrollIntoView({ block: 'center' }); });
@@ -209,26 +213,26 @@
       await line(`${Core.semName(ME.openFrom)} 스테이지부터 다시 고르거라. 지난번에 낸 것을 미리 끼워 두었으니 바꿀 것만 바꾸면 된다.`, { g });
     }
     if (resumed && G.readonly) {
-      await line(`흥, 또 왔군. 지난번엔 ${Core.semName(G.stage)} 스테이지에 있었지. 이어서 보겠느냐?`, { g, mode: 'idle', wait: false });
-      if (await choose(['이어서 보기 ▶', '처음부터 보기'], g) === 0) return enterGame('#/stage/' + G.stage);
+      await line(`흥, 또 왔군. 지난번엔 ${floorOf(G.stage)}층(${Core.semName(G.stage)})에 있었지. 이어서 보겠느냐?`, { g, mode: 'idle', wait: false });
+      if (await choose(['이어서 보기 ▶', '처음부터 보기'], g) === 0) return enterSchool();
     } else if (resumed) {
-      await line(`흥, 또 왔군. 지난번엔 ${Core.semName(G.stage)} 스테이지에 있었지. 이어서 하겠느냐?`, { g, mode: 'idle', wait: false });
+      await line(`흥, 또 왔군. 지난번엔 ${floorOf(G.stage)}층(${Core.semName(G.stage)})에 있었지. 이어서 하겠느냐?`, { g, mode: 'idle', wait: false });
       const keepNote = ME.last ? ' 이미 낸 결과는 다시 내기 전까지 그대로 남는다.' : '';
       for (;;) {
         const c = await choose(['이어서 하기 ▶', '특정 학기부터 다시 하기', '처음부터 다시 하기'], g);
-        if (c === 0) return enterGame('#/stage/' + G.stage);
+        if (c === 0) return enterSchool();
         if (c === 1) {
           const sems = M.stages.filter(s => Core.isOpen(S, s.key) && s.blocks.length);
-          await line('어느 학기부터 다시 고르겠느냐? 그 학기부터 뒤 학기까지 끼운 장비를 모두 뺀다.', { g, mode: 'think', wait: false });
+          await line('어느 학기부터 다시 고르겠느냐? 그 학기부터 뒤 학기까지 익힌 스킬을 모두 지운다.', { g, mode: 'think', wait: false });
           const k = await choose([...sems.map(s => `${s.name}부터`), '돌아가기'], g);
           if (k < sems.length) {
             const from = sems[k].key, n = resetFrom(from);
             G.stage = from; markDirty(); setMode('happy');
-            await line(`${n ? `좋다. ${Core.semName(from)}부터 장비 ${n}개를 뺐다.` : `${Core.semName(from)}부터는 원래 비어 있었다.`} 거기서부터 다시 골라 보거라.${keepNote}`, { g });
-            return enterGame('#/stage/' + from);
+            await line(`${n ? `좋다. ${Core.semName(from)}부터 스킬 ${n}개를 지웠다.` : `${Core.semName(from)}부터는 원래 비어 있었다.`} ${floorOf(from)}층에서 다시 골라 보거라.${keepNote}`, { g });
+            return enterSchool();
           }
         } else {
-          await line(`처음부터 하면 끼운 장비를 모두 빼고 목표 학과도 지운다. 정말 처음부터 하겠느냐?${keepNote}`, { g, mode: 'puzzled', wait: false });
+          await line(`처음부터 하면 익힌 스킬을 모두 지우고 목표 학과도 지운다. 정말 처음부터 하겠느냐?${keepNote}`, { g, mode: 'puzzled', wait: false });
           if (await choose(['응, 처음부터', '아니, 돌아가기'], g) === 0) {
             resetAll();
             await line('좋다, 다 비웠다. 처음부터 다시 가 보자.', { g, mode: 'idle' });
@@ -238,12 +242,12 @@
         await line('그래, 그럼 어떻게 하겠느냐?', { g, mode: 'idle', wait: false });
       }
     }
-    await line('규칙은 간단하다. 과목은 장비, 학기는 스테이지. 블록마다 정해진 칸만큼 장비를 끼울 수 있지.', { g, mode: 'idle' });
-    await line('어떤 과목은 앞 학기에 다른 과목을 먼저 끼워야 열린다. 학점도 학기마다 쌓이니 학점표도 보거라.', { g });
-    await line('미리 말해 두마. 나는 학과를 하나로 정해 주지 않는다. 갈 수 있는 학과들을 같이 볼 뿐이지. 준비됐느냐?', { g, wait: false });
+    await line('규칙은 간단하다. 계열은 네 직업, 과목은 스킬, 학교 건물의 층은 학년이다. 2층은 1학년, 3층은 2학년, 4층은 3학년.', { g, mode: 'idle' });
+    await line('교실마다 정해진 칸만큼 스킬을 익힐 수 있다. 어떤 스킬은 앞 학기에 다른 스킬을 먼저 익혀야 열리지.', { g });
+    await line('옥상에 오르면 지금 스킬로 전직할 수 있는 학과를 보여 주마. 하나로 정해 주지는 않는다. 준비됐느냐?', { g, wait: false });
     await choose(['모험 시작 ▶'], g);
     setMode('happy'); scene.burst(10);
-    enterGame('#/map');
+    enterSchool();
   }
   const prevSem = k => Core.SEMS[Math.max(0, Core.semIdx(k) - 1)];
   // from 학기부터 뒤 학기까지 고른 과목 빼기 → 뺀 개수
@@ -291,6 +295,9 @@
     G.target = prog && prog.target ? prog.target.id : null; G.ri = prog && prog.target ? prog.target.ri || 0 : 0;
     G.stage = prog && prog.stage && Core.semKey(prog.stage) && Core.isOpen(S, prog.stage) ? prog.stage : firstOpenStage();
     G.readonly = !r.open; G.dirty = false; G.savedAt = prog ? prog.at : '';
+    const src = prog || r.last || r.prev || {};
+    G.char = src.char && typeof src.char === 'object' ? { c: Sprites.CLASSES[src.char.c] ? src.char.c : '', l: +src.char.l || 0, g: +src.char.g || 0 } : null;
+    G.joint = Core.cleanJoint(src.joint); G.floor = 0; G.at = null; G.move = null; G.cdraft = null;
     $('#me').textContent = `${r.me.학년}학년 ${r.me.반}반 ${r.me.번호}번 ${r.me.이름}`;
     setSave(G.readonly ? '둘러보기(고르는 기간 아님)' : prog ? `저장됨 ${fmtTime(prog.at)}` : '');
     if (fromLocal && !G.readonly) { G.dirty = true; setSave('이 기기에 둔 것 · 곧 저장'); clearTimeout(saveTO); saveTO = setTimeout(saveNow, 2000); }   // 서버에도 올려 둔다
@@ -299,12 +306,18 @@
   const firstOpenStage = () => (M.stages.find(s => Core.isOpen(S, s.key) && s.blocks.length) || M.stages.find(s => Core.isOpen(S, s.key)) || M.stages[2]).key;
   const localKey = () => `iq-prog-${ME.me.학번}-${ME.round || ''}`;
 
-  function enterGame(hash) { showScreen('game'); location.hash = hash; route(); }
+  function enterGame(hash) { showScreen('game'); if (location.hash === hash) route(); else location.hash = hash; }
+  // 학교로 들어가기: 캐릭터가 없으면 캐릭터 만들기 → 정문 → (다음부터는) 현관에서 걸어 올라감
+  function enterSchool() {
+    if (!G.char) return enterGame('#/char/new');
+    if (!G.char.g) return enterGame('#/gate');
+    G.move = { from: 0 }; G.at = null; enterGame('#/floor/' + floorOf(G.stage));
+  }
 
   /* ───────── 저장(이어하기) ───────── */
   let saveTO = 0;
   function setSave(t, err) { const el = $('#saveState'); el.textContent = t; el.classList.toggle('err', !!err); }
-  function progress() { return { round: ME.round || '', stage: G.stage, target: G.target ? { id: G.target, ri: G.ri } : null, sems: Core.toSems(M, S), ver: BOOT.ver }; }
+  function progress() { return { round: ME.round || '', stage: G.stage, target: G.target ? { id: G.target, ri: G.ri } : null, sems: Core.toSems(M, S), char: G.char, joint: G.joint || {}, ver: BOOT.ver }; }
   function markDirty() {
     if (G.readonly) return;
     G.dirty = true; API.LS.set(localKey(), Object.assign(progress(), { at: new Date().toISOString() }));
@@ -331,21 +344,44 @@
     if (!ME) { if (!$('#hatScreen').hidden && GEN > 0 && h === '#/') return; return begin(g => loginFlow(g)); }
     const [, tab, arg] = h.split('/');
     if (tab === 'ending') { begin(endingFlow); return; }
-    showScreen('game'); topbarH();
-    document.querySelectorAll('#tabs a').forEach(a => { if (a.dataset.tab === (tab || 'map')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    if (!G.char && tab !== 'char') { location.replace('#/char/new'); return; }
+    if (!$('#hatScreen').hidden) abort();
+    showScreen('game'); topbarH(); if (keep !== true) closeSheet();
+    const cur = { floor: 'map', gate: 'map' }[tab] || tab || 'map';
+    document.querySelectorAll('#tabs a').forEach(a => { if (a.dataset.tab === cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    // 층의 교실(진로교실·진학 상담실·도서실 등)에서 들어온 화면이면 그 교실로 돌아가는 단추
+    if (!RET_TABS.includes(tab)) G.ret = null;
+    // 교실에서 오지 않았어도(위쪽 단추로 왔어도) 지금 층 배치도로 돌아가는 단추
+    const mapBack = !G.ret && G.char && G.char.g && (['goal', 'credits', 'stage'].includes(tab) || (tab === 'char' && arg !== 'new'));
+    const rb = $('#retbar'); rb.hidden = !G.ret && !mapBack;
+    const bf = G.floor || floorOf(G.stage);
+    rb.innerHTML = G.ret ? `<button class="pxbtn sm plain" type="button" id="retBtn">◀ ${G.ret.floor}층 ${esc(G.ret.label)}로 돌아가기</button>`
+      : mapBack ? `<button class="pxbtn sm plain" type="button" id="retBtn">◀ ${bf === 6 ? '옥상으로' : `학교 지도 ${bf}층으로`} 돌아가기</button>` : '';
     const v = $('#view');
+    v.dataset.tab = tab || 'map';
     if (tab === 'stage') { if (arg && Core.semKey(arg)) G.stage = arg; v.innerHTML = vStage(G.stage); }
-    else if (tab === 'goal') { if (arg) { G.goalSel = decodeURIComponent(arg); } v.innerHTML = vGoal(); }
+    else if (tab === 'goal') { if (arg) { G.goalSel = decodeURIComponent(arg); const sm = M.byId[G.goalSel]; if (sm) G.gOpen = sm.f; } v.innerHTML = vGoal(); }
     else if (tab === 'credits') v.innerHTML = vCredits();
-    else v.innerHTML = vMap();
+    else if (tab === 'char') v.innerHTML = vChar(arg === 'new');
+    else if (tab === 'gate') v.innerHTML = vGate();
+    else if (tab === 'floor') { const n = Math.min(5, Math.max(2, +arg || floorOf(G.stage))); v.innerHTML = vFloor(n); }
+    else if (tab === 'roof') v.innerHTML = vRoof();
+    else { v.dataset.tab = 'map'; v.innerHTML = vSchool(); }
     if (keep === true) holdY(y);
     else if (tab !== 'goal' || !arg) scrollTo({ top: 0 });
+    mount(tab, arg);
   }
   // 다시 그린 뒤 보던 위치로. 도트 글자 크기 맞춤(pixel.js crisp)이 바로 뒤 마이크로태스크에서 높이를 바꾸므로 그 뒤에 한 번 더
   function holdY(y, then) { scrollTo(0, y); queueMicrotask(() => { scrollTo(0, y); if (then) then(); }); }
   addEventListener('hashchange', () => route());
+  const RET_TABS = ['goal', 'credits', 'char'];
+  $('#retbar').addEventListener('click', e => {
+    if (!e.target.closest('#retBtn')) return;
+    if (!G.ret) { const f = G.floor || floorOf(G.stage); location.hash = f === 6 ? '#/roof' : '#/floor/' + f; return; }
+    const r = G.ret; G.ret = null; G.at = r.at; location.hash = '#/floor/' + r.floor;
+  });
   $('#tabs').addEventListener('click', e => { const a = e.target.closest('a'); if (a && a.getAttribute('href') === location.hash) route(); });
-  $('#logout').onclick = async () => { await saveNow(); ME = null; M = S = null; API.logout(); location.hash = '#/'; begin(g => loginFlow(g, { fast: true })); };
+  $('#logout').onclick = async () => { await saveNow(); ME = null; G.ret = null; M = S = null; API.logout(); location.hash = '#/'; begin(g => loginFlow(g, { fast: true })); };
 
   /* ───────── 월드맵 ───────── */
   function stageLabel(k) {
@@ -356,37 +392,11 @@
     const empty = Core.emptySlots(M, S), cr = Core.credits(M, S);
     if (G.readonly) return '지금은 고르는 기간이 아니다. 둘러보기만 하거라.';
     if (cr.basic.over) return `국어·수학·영어가 ${cr.basic.got}학점이다! ${cr.basic.max}학점을 넘으면 안 된다. 하나를 다른 과목으로 바꾸거라.`;
-    if (!S.picks.size) return `${Core.semName(firstOpenStage())} 스테이지부터 장비를 골라 보거라. 목표 학과가 있으면 '학과·노선도'에서 길을 먼저 봐도 좋다.`;
-    if (empty) return `아직 빈 칸이 ${empty}개 남았다. 다 채우면 엔딩에서 열린 길을 세어 주마.`;
-    return '칸을 다 채웠구나! 엔딩으로 가서 열린 길을 보고, 마음에 들면 내거라.';
+    if (!S.picks.size) return `${floorOf(firstOpenStage())}층 교실에서 ${Core.semName(firstOpenStage())} 스킬부터 익혀 보거라. 가고 싶은 학과가 있으면 '전직 안내'에서 길을 먼저 봐도 좋다.`;
+    if (empty) return `아직 빈 칸이 ${empty}개 남았다. 다 채우고 옥상에 오르면 전직할 수 있는 학과를 세어 주마.`;
+    return '칸을 다 채웠구나! 옥상으로 올라가 전직할 수 있는 학과를 보고, 마음에 들면 내거라.';
   }
-  function vMap() {
-    const cr = Core.credits(M, S), gr1 = M.stages.filter(s => s.grade === 1);
-    const node = (s, i) => {
-      const st = Core.stageState(M, S, s.key), c = cr.sems[s.key];
-      const filled = s.blocks.reduce((a, b) => a + Core.picksOfBlock(S, b).length, 0);
-      return `<li><a class="node ${st} ${G.stage === s.key ? 'cur' : ''}" href="#/stage/${s.key}"><span class="no">${i}</span><span class="nm">${s.name}</span>
-        ${fixedOnly(s.key).length ? `<span class="fxn">${fixedOnly(s.key).map(esc).join(' · ')}</span>` : ''}
-        ${s.slots && Core.isOpen(S, s.key) ? `<span class="slots dk" aria-label="칸 ${filled}/${s.slots}">${Array.from({ length: s.slots }, (_, j) => `<i class="${j < filled ? 'f' : ''}"></i>`).join('')}</span>` : ''}
-        <span class="st">${stageLabel(s.key)} · ${c.got}/${c.planned}학점</span></a></li>`;
-    };
-    const one = gr1.reduce((a, s) => a + cr.sems[s.key].got, 0), onep = gr1.reduce((a, s) => a + s.planned, 0);
-    const e = Core.ending(M, S), tgt = G.target && M.byId[G.target];
-    return `<div class="hint-row"></div>
-    <section class="win"><h2>${ic('map-2', '#ffe08a')} 월드맵 · 학기 스테이지</h2>
-      <ol class="map">
-        <li><a class="node ${Core.isOpen(S, '1-1') ? Core.stageState(M, S, '1-1') : 'done'}" href="#/stage/1-1"><span class="no">1</span><span class="nm">1학년</span><span class="st">공통과목 · ${one}/${onep}학점</span></a></li>
-        ${M.stages.filter(s => s.grade > 1).map((s, i) => node(s, i + 2)).join('')}
-        <li><a class="node end" href="#/ending"><span class="no">${ic('trophy', '#f0b429', 'x2')}</span><span class="nm">엔딩</span><span class="st">열린 길 ${e.open.length}갈래</span></a></li>
-      </ol>
-    </section>
-    <div class="cols">
-      <section class="win"><h2>${ic('list-check', '#ffe08a')} 학년별 이수학점</h2>${creditSummary(cr)}
-        <p><a class="pxbtn sm plain" href="#/credits">학점표 자세히</a></p></section>
-      <section class="win"><h2>${ic('target', '#ffe08a')} 목표 학과</h2>${tgt ? targetCard(tgt) : `<p class="note">목표 학과를 정하면 장비창에 '목표' 표시가 붙고, 노선도로 언제 무엇을 들을지 보여 줘요.</p><a class="pxbtn sm" href="#/goal">학과 고르러 가기</a>`}</section>
-    </div>`;
-  }
-  // 월드맵 위 모자 한마디(그림은 캔버스라 그린 뒤 붙임)
+  // 학교 지도 위 모자 한마디(그림은 캔버스라 그린 뒤 붙임)
   function mountHint() {
     const row = $('.hint-row'); if (!row) return;
     row.innerHTML = '';
@@ -407,7 +417,7 @@
   }
   function targetCard(m) {
     const f = Core.fit(M, S, m, G.ri);
-    return `<div class="row">${ic(m.ic, '#fdf8ea', 'x2')}<div><b style="font-size:18px">${esc(m.n)}</b><br><span class="note">${esc(ruleName(f.r))} 기준 · ${f.missing ? `${f.missing}과목 더 필요` : '필요한 장비를 다 갖췄어요!'}</span></div></div>
+    return `<div class="row">${ic(m.ic, '#fdf8ea', 'x2')}<div><b style="font-size:18px">${esc(m.n)}</b><br><span class="note">${esc(ruleName(f.r))} 기준 · ${f.missing ? `스킬 ${f.missing}개 더 필요` : '필요한 스킬을 다 익혔어요!'}</span></div></div>
       ${f.missing ? `<p><span class="slots">${Array.from({ length: Math.min(f.missing, 8) }, () => '<i></i>').join('')}</span> <span class="need">${esc(f.missCore.map(x => x.c).concat(f.nof.filter(g => g.short).map(g => g.label)).slice(0, 4).join(', '))}</span></p>` : ''}
       <div class="row"><a class="pxbtn sm" href="#/goal/${encodeURIComponent(m.id)}">${ic('route', '#1a1230')} 노선도 보기</a></div>`;
   }
@@ -422,53 +432,51 @@
     const idx = Core.semIdx(k), prevK = Core.SEMS[idx - 1], nextK = Core.SEMS[idx + 1];
     const tgt = G.target && M.byId[G.target], tf = tgt ? Core.fit(M, S, tgt, G.ri) : null;
     const goalSet = new Set(tf ? tf.core.concat(tf.rec).map(x => x.c).concat(tf.nof.flatMap(g => g.from)) : []);
+    const fset = new Set(G.char && G.char.c ? fieldCourses(G.char.c) : []);
     let body = '';
     if (!open) {
       const sc = Core.semCourses(M, S, k);
       body += `<section class="win"><h2>${ic('lock', '#ffe08a')} ${sc.record ? '이미 들은 과목' : '이 학기 지정 과목'}</h2>
-        <p class="note">${sc.record ? '실제로 들은 과목이라 바꿀 수 없어요.' : k[0] === '1' ? '1학년은 공통과목을 들어요. 1학년 교양 선택은 들은 것으로 학점을 셉니다.' : '이 학기는 잠겨 있어요.'}</p>
+        <p class="note">${sc.record ? '실제로 들은 과목이라 바꿀 수 없어요.' : k[0] === '1' ? '1학년은 학교가 정한 기본 스킬(공통과목)을 익혀요. 1학년 교양 선택은 들은 것으로 학점을 셉니다.' : '이 학기는 잠겨 있어요.'}</p>
         <div class="fixedrow">${[...sc.fixed, ...sc.chosen].map(x => fxChip(k, x)).join('')}</div>
         ${!sc.record && s.blocks.length ? `<p class="note">선택(${s.blocks.map(b => `블록 ${esc(b.id)}: ${b.items.map(esc).join('·')} 중 ${b.pick}`).join(' / ')})</p>` : ''}</section>`;
     } else {
-      body += `<section class="win"><h2>${ic('school', '#ffe08a')} 기본 장비 · 학교 지정</h2><div class="fixedrow">${s.fixed.map(x => fxChip(k, x.c)).join('') || '<span class="note">없음</span>'}</div></section>`;
+      body += `<section class="win"><h2>${ic('school', '#ffe08a')} 기본 스킬 · 학교 지정</h2><div class="fixedrow">${s.fixed.map(x => fxChip(k, x.c)).join('') || '<span class="note">없음</span>'}</div></section>`;
       if (!s.blocks.length) body += `<section class="win"><p class="note" style="margin:0">이 학기는 고를 과목이 없어요. 지정 과목만 들어요.</p></section>`;
       s.blocks.forEach(b => {
         const on = Core.picksOfBlock(S, b);
         body += `<section class="win"><div class="blk-h"><span class="nm">블록 ${esc(b.id)}</span><span class="rule">${b.items.length}과목 중 <b>${b.pick}</b>과목 고르기 · 과목당 ${b.cr}학점</span><span class="spacer"></span>
           <span class="slots" aria-label="${on.length}/${b.pick}칸">${Array.from({ length: b.pick }, (_, j) => `<i class="${j < on.length ? 'f' : ''}"></i>`).join('')}</span></div>
-          <div class="tiles">${b.items.map(x => tile(k, b, x, goalSet.has(x))).join('')}</div></section>`;
+          <div class="skills">${b.items.map(x => skillSlot(k, b, x, goalSet.has(x), fset)).join('')}</div></section>`;
       });
     }
     const nav = `<div class="navrow">${prevK ? `<a class="pxbtn plain" href="#/stage/${prevK}">◀ ${Core.semName(prevK)}</a>` : '<span></span>'}
-      ${nextK ? `<a class="pxbtn" href="#/stage/${nextK}">${Core.semName(nextK)} ▶</a>` : `<a class="pxbtn" href="#/ending">${ic('trophy', '#1a1230')} 엔딩 보기 ▶</a>`}</div>`;
+      ${nextK ? `<a class="pxbtn" href="#/stage/${nextK}">${Core.semName(nextK)} ▶</a>` : `<a class="pxbtn" href="#/roof">${ic('trophy', '#1a1230')} 옥상으로(전직) ▶</a>`}</div>`;
     const rk = Core.ranking(M, S).slice(0, 6);
-    return `<div class="stage-h"><h2>${s.name} 스테이지</h2>
+    return `<div class="stage-h"><h2>${ic('book', '#ffe08a', 'x2')} 스킬북 · ${s.name} <small>${floorOf(k)}층</small></h2>
       <span class="meter">이 학기 <b>${c.got}</b>/${c.planned}학점 ${bar(c.got, c.planned)}${c.empty ? ` · 빈 칸 ${c.empty}` : ''}</span>
-      ${G.readonly ? '' : `<button class="pxbtn plain sm" type="button" data-act="restart">처음으로 ↺</button>`}</div>
-      ${G.readonly ? '<div class="box info">지금은 고르는 기간이 아니라 둘러보기만 할 수 있어요.</div>' : ''}
+      <a class="pxbtn sm" href="#/floor/${floorOf(k)}">${floorOf(k)}층으로 가기</a>${G.readonly ? '' : `<button class="pxbtn plain sm" type="button" data-act="restart">처음으로 ↺</button>`}</div>
+      <div class="semtabs">${Core.SEMS.map(q => `<a href="#/stage/${q}" ${q === k ? 'aria-current="page"' : ''}>${Core.semName(q)}</a>`).join('')}</div>
+      ${G.readonly ? '<div class="box info">지금은 고르는 기간이 아니라 둘러보기만 할 수 있어요.</div>' : open && semWait(k) ? `<div class="box warn">${ic('lock', '#5c2a0c')} ${waitMsg(semWait(k))} <a href="#/stage/${semWait(k).k}">${Core.semName(semWait(k).k)}로 가기</a></div>` : ''}
       <div class="cols"><div>${body}${nav}</div>
       <aside>
-        <section class="win"><h2>${ic('target', '#ffe08a')} 목표 학과</h2>${tgt ? targetCard(tgt) : `<p class="note">목표 학과를 정하면 필요한 과목에 '목표' 표시가 붙어요.</p><a class="pxbtn sm" href="#/goal">학과 고르기</a>`}</section>
-        <section class="win"><h2>${ic('star', '#ffe08a')} 장비가 맞는 학과</h2>
+        <section class="win"><h2>${ic('target', '#ffe08a')} 전직 목표</h2>${tgt ? targetCard(tgt) : `<p class="note">전직 목표 학과를 정하면 필요한 스킬에 '목표' 표시가 붙어요.</p><a class="pxbtn sm" href="#/goal">학과 고르기</a>`}</section>
+        <section class="win"><h2>${ic('star', '#ffe08a')} 스킬이 맞는 학과</h2>
           <ol class="gauges">${rk.map(x => `<li><button type="button" data-major="${esc(x.m.id)}">${ic(x.m.ic, '#fdf8ea')}<span class="nm">${esc(x.m.n)}</span><span class="lbl ${!x.f.missing && x.f.tot ? 'ok' : ''}">${!x.f.tot ? '' : x.f.missing ? `${x.f.missing}과목 더` : '열림!'}</span></button></li>`).join('')}</ol>
-          <p class="note">고른 장비가 많이 맞는 순서예요. 누르면 학과 소개를 봐요.</p></section>
+          <p class="note">익힌 스킬이 많이 맞는 순서예요. 누르면 학과 소개를 봐요.</p></section>
         <section class="win"><h2>${ic('list-check', '#ffe08a')} 학점</h2>${creditSummary(cr)}</section>
       </aside></div>`;
   }
+  // 학기 순서(2026-12-04 선생님 요청): 앞 학기(이번 회차에 고르는 학기) 빈 칸을 다 채워야 다음 학기 스킬을 새로 익힌다.
+  // 보기·지우기는 언제나 된다. 더 고를 수 있는 스킬이 없는 블록(선수 과목·중복으로 막힘)은 채운 것으로 본다.
+  function blockLeft(k, b) { const on = Core.picksOfBlock(S, b).length; if (on >= b.pick) return 0; return b.items.some(c => Core.canPick(M, S, k, c).ok) ? b.pick - on : 0; }
+  function semLeft(k) { const s = M.st[k]; return s && Core.isOpen(S, k) ? s.blocks.reduce((a, b) => a + blockLeft(k, b), 0) : 0; }
+  function semWait(k) { const i = Core.semIdx(k); for (const q of Core.SEMS.slice(0, i)) { const n = semLeft(q); if (n) return { k: q, n }; } return null; }
+  function pickCheck(k, c) { const cp = Core.canPick(M, S, k, c); if (cp.ok && !cp.on) { const w = semWait(k); if (w) return { ok: false, why: 'order', wait: w }; } return cp; }
+  const waitMsg = w => `${Core.semName(w.k)} 빈 칸 ${w.n}개를 먼저 채워야 익힐 수 있어요.`;
   const fxChip = (k, c) => `<button type="button" class="fx" data-course="${esc(c)}" data-sem="${k}">${ic((M.C[c] || {}).ic || 'book', '#fdf8ea', 'sm')}${esc(c)} <small>${Core.creditOf(M, k, c)}학점</small></button>`;
-  function tile(k, b, c, goal) {
-    const on = S.picks.has(`${k}|${c}`), cp = on ? { ok: true } : Core.canPick(M, S, k, c), x = M.C[c] || {};
-    let cls = on ? 'on' : '', why = '';
-    if (!on && !cp.ok) {
-      if (cp.why === 'pre') { cls = 'lock'; why = `${ic('lock', '#6b2a1a', 'sm')} ${cp.need.map(esc).join('·')} 먼저`; }
-      else if (cp.why === 'dup') { cls = 'lock'; why = `${Core.semName(cp.at)}에 ${S.picks.has(`${cp.at}|${c}`) ? '고름' : '들음'}`; }
-      else if (cp.why === 'full') cls = 'dim';
-    }
-    return `<button type="button" class="tile ${cls} ${goal ? 'goal' : ''}" data-course="${esc(c)}" data-sem="${k}" aria-pressed="${on}">${ic(x.ic || 'book', '#1a1230')}<span><span class="tn">${esc(c)}</span><small>${why || `${esc(x.g)} · ${esc(x.t)}`}</small></span></button>`;
-  }
-
   // 과목 카드(창)
-  function openCourse(k, c) {
+  function openCourse(k, c, fromBlock) {
     const x = M.C[c] || { n: c, k: [] }, b = Core.blockOf(M, k, c), on = S.picks.has(`${k}|${c}`);
     const where = [];
     if (M.fixedAt[c]) where.push(`${Core.semName(M.fixedAt[c])} 학교 지정`);
@@ -477,56 +485,63 @@
     const pre = M.PRE[c] || [], next = M.NEXT[c] || [];
     let act = '';
     if (b && Core.isOpen(S, k) && !G.readonly) {
-      if (on) act = `<button class="pxbtn plain" type="button" data-act="toggle">장착 해제</button>`;
+      if (on) act = `<button class="pxbtn plain" type="button" data-act="toggle">스킬 지우기</button>`;
       else {
-        const cp = Core.canPick(M, S, k, c);
-        if (cp.ok) act = `<button class="pxbtn" type="button" data-act="toggle">${ic('sword', '#1a1230')} 장착하기</button>`;
-        else if (cp.why === 'full') act = `<div class="box warn">블록 ${esc(b.id)}는 ${b.pick}과목까지예요. 다른 장비를 먼저 빼 주세요.</div>`;
-        else if (cp.why === 'pre') act = `<div class="box warn">${ic('lock', '#5c2a0c')} 앞 학기에 ${cp.need.map(n => esc(n)).join(', ')}${batchim(cp.need[cp.need.length - 1]) ? '을' : '를'} 먼저 장착해야 열려요.</div>`;
+        const cp = pickCheck(k, c);
+        if (cp.ok) act = `<button class="pxbtn" type="button" data-act="toggle">${ic('sword', '#1a1230')} 스킬 익히기</button>`;
+        else if (cp.why === 'full') act = `<div class="box warn">블록 ${esc(b.id)}는 ${b.pick}개까지예요. 다른 스킬을 먼저 지워 주세요.</div>`;
+        else if (cp.why === 'pre') act = `<div class="box warn">${ic('lock', '#5c2a0c')} 앞 학기에 ${cp.need.map(n => esc(n)).join(', ')}${batchim(cp.need[cp.need.length - 1]) ? '을' : '를'} 먼저 익혀야 열려요.</div>`;
         else if (cp.why === 'dup') act = `<div class="box info">${Core.semName(cp.at)}에 이미 있는 과목이라 또 고를 수 없어요.</div>`;
+        else if (cp.why === 'order') act = `<div class="box warn">${ic('lock', '#5c2a0c')} ${waitMsg(cp.wait)} 학기 순서대로 익혀요.</div>`;
       }
     }
     sheet(`<h2>${ic(x.ic || 'book', '#24407a', 'x2')} ${esc(c)}</h2>
       <div class="chips"><span class="chip">${esc(x.g)} ${esc(x.t)}</span>${where.map(w => `<span class="chip">${esc(w)}</span>`).join('')}<span class="chip">${Core.creditOf(M, k, c)}학점</span></div>
       <p>${esc(x.d || '과목 소개 준비 중이에요.')}</p>
       <dl>${x.k && x.k.length ? `<dt>배우는 것</dt><dd>${x.k.map(esc).join(' · ')}</dd>` : ''}${x.a ? `<dt>키우는 능력</dt><dd>${esc(x.a)}</dd>` : ''}
-      ${pre.length || next.length ? `<dt>장착 조건</dt><dd>${pre.length ? `${pre.map(esc).join(', ')} 먼저(앞 학기)` : '조건 없음'}${next.length ? ` → 다음 장비: ${next.map(esc).join(', ')}` : ''}</dd>` : ''}
+      ${pre.length || next.length ? `<dt>익히는 조건</dt><dd>${pre.length ? `${pre.map(esc).join(', ')} 먼저(앞 학기)` : '조건 없음'}${next.length ? ` → 다음 스킬: ${next.map(esc).join(', ')}` : ''}</dd>` : ''}
       ${rel.length ? `<dt>연계 학과</dt><dd><div class="chips">${rel.map(m => `<button type="button" class="chip" data-major="${esc(m.id)}">${esc(m.n)}</button>`).join('')}</div></dd>` : ''}
       ${x.tip ? `<dt>선생님 한마디</dt><dd>${esc(x.tip)}</dd>` : ''}</dl>
-      <div class="acts">${act}</div>
-      <p class="src">과목 소개: ${esc(x.src || '2022 개정 교육과정 기준 초안')}</p>`);
+      <div class="acts">${act}${fromBlock && G.back ? `<button class="pxbtn plain" type="button" data-act="back">◀ ${esc(G.back.roomLabel || '교실')}로</button>` : ''}</div>
+      <p class="src">과목 소개: ${esc(x.src || '2022 개정 교육과정 기준 초안')}</p>`, null, 'card');
     $('#sheetBody').onclick = e => {
       const t = e.target.closest('[data-act="toggle"]');
-      if (t) { closeSheet(); doToggle(k, c); return; }
+      if (t) { const bk = fromBlock && G.back; closeSheet(); doToggle(k, c, !!bk); if (bk) openBlock(bk.k, bk.bid, bk.roomLabel); return; }
+      if (e.target.closest('[data-act="back"]')) { const bk = G.back; openBlock(bk.k, bk.bid, bk.roomLabel); return; }
       const mj = e.target.closest('[data-major]'); if (mj) openMajor(mj.dataset.major);
     };
   }
-  function doToggle(k, c) {
+  function doToggle(k, c, quiet) {
     if (G.readonly) return toast('지금은 고르는 기간이 아니에요');
+    if (!S.picks.has(`${k}|${c}`)) { const w = Core.canPick(M, S, k, c).ok && semWait(k); if (w) return toast(waitMsg(w)); }
+    const nextK = Core.SEMS[Core.semIdx(k) + 1], waited = nextK && Core.isOpen(S, nextK) && !!semWait(nextK);
     const r = Core.toggle(M, S, k, c);
     if (!r.ok) {
-      if (r.why === 'full') toast(`블록 ${r.b.id}는 ${r.b.pick}과목까지예요. 다른 장비를 먼저 빼 주세요`);
-      else if (r.why === 'pre') toast(`먼저 ${r.need.join(', ')}${batchim(r.need[r.need.length - 1]) ? '을' : '를'} 앞 학기에 장착해야 열려요`);
+      if (r.why === 'full') toast(`블록 ${r.b.id}는 ${r.b.pick}개까지예요. 다른 스킬을 먼저 지워 주세요`);
+      else if (r.why === 'pre') toast(`먼저 ${r.need.join(', ')}${batchim(r.need[r.need.length - 1]) ? '을' : '를'} 앞 학기에 익혀야 열려요`);
       else if (r.why === 'dup') toast(`${Core.semName(r.at)}에 이미 있는 과목이에요`);
       return;
     }
-    if (r.on) toast(r.unlocked && r.unlocked.length ? `${c} 장착! 잠금 해제: ${r.unlocked.join(', ')}` : `${c} 장착!`);
-    else toast(r.gone && r.gone.length ? `${jo(c, '을', '를')} 빼서 ${r.gone.join(', ')}도 함께 빠졌어요` : `${c} 장착 해제`);
+    const x = M.C[c] || {};
+    if (r.on) World.skillFx(ic(x.ic || 'book', '#1a1230', 'x2'), c, r.unlocked && r.unlocked.length ? `잠금 해제: ${r.unlocked.join(', ')}` : `${Core.semName(k)} · ${Core.creditOf(M, k, c)}학점`, 'learn');
+    else World.skillFx(ic(x.ic || 'book', '#fdf8ea', 'x2'), c, r.gone && r.gone.length ? `${r.gone.join(', ')}도 함께 지워졌어요` : '', 'unlearn');
     const cr = Core.credits(M, S);
+    if (r.on && waited && !semWait(nextK)) setTimeout(() => { World.banner(`${Core.semName(nextK)} 열림!`, `${Core.semName(k)} 스킬을 다 익혔어요`); sfx('levelup'); }, 1300);
     if (r.on && cr.basic.over) setTimeout(() => toast(`국어·수학·영어가 ${cr.basic.got}학점이에요. 기준 ${cr.basic.max}학점을 넘어요!`, 4200), 1500);
     markDirty(); route(true);
-    const el = document.querySelector(`.tile[data-sem="${k}"][data-course="${CSS.escape(c)}"]`); if (el) { el.classList.add('pop'); el.focus({ preventScroll: true }); }
+    const el = document.querySelector(`.sk[data-sem="${k}"][data-course="${CSS.escape(c)}"]`); if (el) { el.classList.add('pop'); if (!quiet) el.focus({ preventScroll: true }); }
   }
   $('#view').addEventListener('click', e => {
-    const t = e.target.closest('.tile,.fx'); if (t) { openCourse(t.dataset.sem, t.dataset.course); return; }
+    const t = e.target.closest('.tile,.fx,.sk'); if (t && !t.closest('.charx')) { openCourse(t.dataset.sem, t.dataset.course); return; }
     const mj = e.target.closest('[data-major]'); if (mj && !mj.closest('.mgrid')) { openMajor(mj.dataset.major); return; }
     if (e.target.closest('[data-act="restart"]')) confirmRestart();
+    if (e.target.closest('[data-joint]')) openJoint(Core.SEMS.filter(k => +k[0] >= 2 && Core.isOpen(S, k)), '모험 기록');
   });
   function confirmRestart() {
     if (G.readonly) return toast('지금은 고르는 기간이 아니에요');
     const n = S.picks.size, tgt = G.target && M.byId[G.target];
     sheet(`<h2>${ic('history', '#24407a')} 처음으로 돌아갈까요?</h2>
-      <p>${n ? `끼운 장비 <b>${n}개</b>를 모두 빼고` : '끼운 장비는 없어요.'}${tgt ? ` 목표 학과(${esc(tgt.n)})도 지워요.` : n ? '요.' : ''} ${esc(Core.semName(firstOpenStage()))} 스테이지부터 다시 골라요.</p>
+      <p>${n ? `익힌 스킬 <b>${n}개</b>를 모두 지우고` : '익힌 스킬은 없어요.'}${tgt ? ` 전직 목표(${esc(tgt.n)})도 지워요.` : n ? '요.' : ''} ${floorOf(firstOpenStage())}층 ${esc(Core.semName(firstOpenStage()))}부터 다시 골라요. 캐릭터(계열)와 공동 교육과정은 그대로예요.</p>
       ${ME.change ? `<p class="note">${esc(Core.semName(prevSem(ME.openFrom)))}까지 실제로 들은 과목은 그대로예요.</p>` : ''}
       ${ME.last ? '<p class="note">이미 낸 결과는 다시 내기 전까지 그대로 남아요.</p>' : ''}
       <div class="acts"><button class="pxbtn red" type="button" data-ok>응, 처음부터</button><button class="pxbtn plain" type="button" data-no>그만두기</button></div>`);
@@ -534,8 +549,8 @@
       if (e.target.closest('[data-no]')) return closeSheet();
       if (!e.target.closest('[data-ok]')) return;
       const k = resetAll(); closeSheet();
-      toast(k ? `장비 ${k}개를 모두 뺐어요. 처음부터 다시 골라 보세요` : '처음부터 다시 골라 보세요');
-      const h = '#/stage/' + G.stage; if (location.hash === h) route(); else location.hash = h;
+      toast(k ? `스킬 ${k}개를 모두 지웠어요. 처음부터 다시 골라 보세요` : '처음부터 다시 골라 보세요');
+      G.at = null; const h = '#/floor/' + floorOf(G.stage); if (location.hash === h) route(); else location.hash = h;
     };
   }
 
@@ -544,26 +559,144 @@
     const m = M.byId[id]; if (!m) return;
     const f = Core.best(M, S, m, null, 'miss');
     sheet(`<h2>${ic(m.ic, '#24407a', 'x2')} ${esc(m.n)}</h2>
-      <div class="chips"><span class="chip tag f-${esc(m.f)}">${esc(m.f)}</span><span class="chip">${f.missing ? `${f.missing}과목 더 필요` : f.tot ? '지금 장비로 열림' : ''}</span></div>
+      <div class="chips"><span class="chip tag f-${esc(m.f)}">${esc(FIELD[m.f] || m.f)}</span><span class="chip">${f.missing ? `스킬 ${f.missing}개 더 필요` : f.tot ? '지금 스킬로 전직 가능' : ''}</span></div>
       <p>${esc(m.d || '학과 소개 준비 중이에요.')}</p>
-      <dl>${m.s.length ? `<dt>대학에서 배우는 것</dt><dd>${m.s.map(esc).join(' · ')}</dd>` : ''}${m.j.length ? `<dt>졸업 후</dt><dd>${m.j.map(esc).join(' · ')}</dd>` : ''}${m.fit ? `<dt>이런 학생에게</dt><dd>${esc(m.fit)}</dd>` : ''}</dl>
-      <div class="acts"><a class="pxbtn" href="#/goal/${encodeURIComponent(m.id)}">${ic('route', '#1a1230')} 노선도 보기</a></div>
-      <p class="src">학과 정보: ${esc(m.src || '초안')}${m.cn ? ` · <a href="https://www.career.go.kr/cloud/w/major/uView?seq=${encodeURIComponent(m.cn)}" target="_blank" rel="noopener">커리어넷 학과정보</a>` : ''}<br>권장과목은 지원 자격이 아니라 평가 참고예요.</p>`);
-    $('#sheetBody').onclick = e => { if (e.target.closest('a[href^="#/goal"]')) closeSheet(); };
+      <dl>${m.cs.length || m.s.length ? `<dt>대학에서 배우는 것</dt><dd>${(m.cs.length ? m.cs.map(c => c.n) : m.s).map(esc).join(' · ')}</dd>` : ''}${m.jobs.length || m.j.length ? `<dt>졸업 후</dt><dd>${(m.jobs.length ? m.jobs.slice(0, 5) : m.j).map(esc).join(' · ')}</dd>` : ''}${m.fit ? `<dt>이런 학생에게</dt><dd>${esc(m.fit)}</dd>` : ''}</dl>
+      <div class="acts"><a class="pxbtn" href="#/goal/${encodeURIComponent(m.id)}">${ic('route', '#1a1230')} 노선도·진로 보기</a><button class="pxbtn ${G.target === m.id ? 'green' : 'plain'}" type="button" data-act="settarget">${G.target === m.id ? '★ 전직 목표' : '전직 목표로 정하기'}</button></div>
+      <p class="src">${srcLine(m)}<br>권장과목은 지원 자격이 아니라 평가 참고예요.</p>`);
+    $('#sheetBody').onclick = e => {
+      if (e.target.closest('a[href^="#/goal"]')) closeSheet();
+      if (e.target.closest('[data-act="settarget"]')) {
+        if (G.target === m.id) { G.target = null; toast('전직 목표를 지웠어요'); } else { G.target = m.id; G.ri = f.ri || 0; toast(`${jo(m.n, '을', '를')} 전직 목표로 정했어요`); sfx('levelup'); }
+        markDirty(); closeSheet(); if (/^#\/(roof|goal|stage|map)/.test(location.hash)) route(true);
+      }
+    };
   }
 
   /* ───────── 학과·노선도 ───────── */
+  // 학과 고르기(2026-12-04 선생님 요청): 방사형 나무가 기본. 가운데 '나의 진로'에서 계열 6개가 뻗고,
+  // 계열을 누르면 그 계열이 가운데로 와서 학과가 촤라락 펼쳐진다. 가운데를 누르면 다시 계열 모두.
+  // '목록으로 보기'는 예전처럼 계열별로 접은 목록(한 번에 하나만 펼침). 이름을 찾는 중에는 목록으로 보여 준다.
+  const FORDER = ['인문', '사회', '자연', '공학', '의약', '교육'];
+  const FCOL = { 인문: '#d7b4ff', 사회: '#ffd27a', 자연: '#8fcdf6', 공학: '#7be0a1', 의약: '#ff9ec7', 교육: '#ffb48a' }; // style.css .f-* 와 같은 색
+  const fieldsOfMajors = () => [...new Set(M.majors.map(m => m.f))].sort((a, b) => (FORDER.indexOf(a) + 1 || 99) - (FORDER.indexOf(b) + 1 || 99));
+  const qHit = m => !!G.q && m.n.includes(G.q);
+  // 나무 칸 자리: 판 크기에 대한 %(가운데 50,50). 넓은 화면(w)·좁은 화면(n, 700px 이하) 두 벌을 CSS 변수로 넣고 CSS가 고른다.
+  // 고리(타원) 자리에서 시작해 겹치는 칸끼리 조금씩 밀어낸다(가운데 칸은 그대로). 판은 그 화면에서 가장 작은 크기
+  // (넓은 600px, 좁은 300px)로 계산하므로 더 큰 화면에서는 칸 사이가 더 넉넉하다. 칸 크기(테두리 포함)는 style.css .rn 과 맞춘다.
+  // 학과가 많으면(넓은 11개+, 좁은 7개+) 안쪽·바깥 두 겹에 번갈아 놓고 시작한다. 두 겹에 홀수면 맨 오른쪽에서 시작(이웃한 바깥 칸 둘이 옆쪽에 오게).
+  const BOARD = {
+    f: { w: { W: 600, H: 300, rx: 34, ry: 33, bw: 150, bh: 86, cw: 122, ch: 76 }, n: { W: 300, H: 400, rx: 31, ry: 40, bw: 114, bh: 80, cw: 88, ch: 68 } },
+    m: { w: { W: 600, h1: .56, h2: .56, h3: .75, two: 11, inner: .62, rx: 42, ry: 42, bw: 134, bh: 86, lh: 16, cw: 122, ch: 76 }, n: { W: 300, h1: 1.12, h2: 1.5, h3: 1.95, two: 7, inner: .6, rx: 36, ry: 42, bw: 88, bh: 56, lh: 10, cw: 88, ch: 68 } },
+  };
+  // 두 줄 이름 칸(키가 큼): 넓은 화면 9자+, 좁은 화면 7자+ 또는 '·'가 든 6자+. style.css .rn.mj.l2w / .l2n 높이와 맞춤
+  const twoLine = (nm, v) => v === 'w' ? nm.length > 8 : nm.length > 6 || (nm.length > 5 && nm.includes('·'));
+  // 긴 학과 이름은 '공학과'·'학과' 앞이나 '·' 뒤에서 줄을 바꿀 수 있게(단어 안에서 끊지 않는 keep-all이라 칸을 넘치지 않게)
+  const wbrName = n => { if (n.includes('·')) return esc(n).replace(/·/g, '·<wbr>'); if (n.length < 7) return esc(n); const i = n.lastIndexOf('공학과') >= 2 ? n.lastIndexOf('공학과') : n.lastIndexOf('학과'); return i >= 2 ? esc(n.slice(0, i)) + '<wbr>' + esc(n.slice(i)) : esc(n); };
+  const LAYOUT = new Map();
+  function treeLayout(kind, v, names) {
+    const key = kind + v + names.join(','); if (LAYOUT.has(key)) return LAYOUT.get(key);
+    const B = BOARD[kind][v], n = names.length;
+    const W = B.W, H = B.H || Math.round(W * (n >= 11 ? B.h3 : n >= 7 ? B.h2 : B.h1));
+    const two = B.two && n >= B.two, a0 = two && n % 2 ? 0 : -Math.PI / 2;
+    const P = names.map((nm, i) => {
+      const a = a0 + i * 2 * Math.PI / n, k = two && i % 2 ? B.inner : 1, lines = kind === 'm' && twoLine(nm, v) ? 2 : 1;
+      return { x: W / 2 + B.rx / 100 * W * k * Math.cos(a), y: H / 2 + B.ry / 100 * H * k * Math.sin(a), w: B.bw, h: B.bh + (lines - 1) * (B.lh || 0) };
+    });
+    const all = [{ x: W / 2, y: H / 2, w: B.cw, h: B.ch, fixed: true }].concat(P), gap = 8;
+    // 덜 겹친 쪽으로 밀고, 다른 쪽으로도 조금(1/4) 밀어 벽·가운데 사이에 끼었을 때 빠져나오게 한다
+    for (let it = 0; it < 800; it++) {
+      let moved = false;
+      for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+        const a = all[i], b = all[j], ox = (a.w + b.w) / 2 + gap - Math.abs(a.x - b.x), oy = (a.h + b.h) / 2 + gap - Math.abs(a.y - b.y);
+        if (ox <= 0 || oy <= 0) continue;
+        moved = true;
+        const half = a.fixed ? 1 : .5, sx = a.x < b.x || (a.x === b.x && j % 2) ? 1 : -1, sy = a.y < b.y || (a.y === b.y && j % 2) ? 1 : -1;
+        const hx = ox / (a.w + b.w) < oy / (a.h + b.h), dx = sx * Math.min(ox, 4) * half * (hx ? 1 : .25), dy = sy * Math.min(oy, 4) * half * (hx ? .25 : 1);
+        if (!a.fixed) { a.x -= dx; a.y -= dy; } b.x += dx; b.y += dy;
+      }
+      P.forEach(p => { p.x = Math.min(W - p.w / 2, Math.max(p.w / 2, p.x)); p.y = Math.min(H - p.h / 2, Math.max(p.h / 2, p.y)); });
+      if (!moved) break;
+    }
+    const r = { W, H, pts: P.map(p => [+(p.x / W * 100).toFixed(2), +(p.y / H * 100).toFixed(2)]) };
+    LAYOUT.set(key, r); return r;
+  }
+  const treeLines = (Lw, Ln, d0, dd) => [['w', Lw], ['n', Ln]].map(([k, L]) => `<g class="ln-${k}">${L.pts.map((p, i) => `<line x1="50" y1="50" x2="${p[0]}" y2="${p[1]}" style="--d:${d0 + i * dd}ms"/>`).join('')}</g>`).join('');
+  const posVars = (Lw, Ln, i) => `--xw:${Lw.pts[i][0]}%;--yw:${Lw.pts[i][1]}%;--xn:${Ln.pts[i][0]}%;--yn:${Ln.pts[i][1]}%`;
+  const isOpenFit = f => !f.missing && f.tot;
+  function vTree(H, sel, my, tgt) {
+    const fds = fieldsOfMajors(), fo = G.gOpen && fds.includes(G.gOpen) ? G.gOpen : null;
+    const anim = G.rAnim && !RM ? ' pre go' : ''; G.rAnim = false;
+    const svg = inner => `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${inner}</svg>`;
+    const tabs = `<div class="rtabs rfld" role="group" aria-label="계열 고르기">${[['', '계열 모두']].concat(fds.map(f => [f, f])).map(([f, l]) =>
+      `<button type="button" data-fld="${esc(f)}" aria-pressed="${(fo || '') === f}">${esc(l)}${f && my === f ? ' <i class="tg me">내 계열</i>' : ''}</button>`).join('')}</div>`;
+    const Fw = treeLayout('f', 'w', fds), Fn = treeLayout('f', 'n', fds);
+    if (!fo) {
+      const nodes = fds.map((fd, i) => {
+        const ms = M.majors.filter(m => m.f === fd), openN = ms.filter(m => isOpenFit(Core.best(M, S, m, H, 'miss'))).length;
+        return `<button type="button" class="rn fd" data-fld="${esc(fd)}" style="${posVars(Fw, Fn, i)};--fc:${FCOL[fd] || '#ffe08a'};--d:${i * 60}ms">
+          <span class="rn-n">${esc(FIELD[fd] || fd)}</span><small>학과 ${ms.length}개${openN ? ` · <b>열림 ${openN}</b>` : ''}</small>${my === fd ? '<i class="tg me">내 계열</i>' : tgt && tgt.f === fd ? '<i class="tg">★ 목표</i>' : ''}</button>`;
+      }).join('');
+      return `${tabs}<div class="radial lv-f${anim}" id="rtree" style="--arw:${Fw.W}/${Fw.H};--arn:${Fn.W}/${Fn.H}">${svg(treeLines(Fw, Fn, 0, 60))}
+        <div class="rn c0"><span class="rn-n">나의 진로</span><small>계열을 눌러요</small></div>${nodes}</div>`;
+    }
+    const ms = M.majors.filter(m => m.f === fo), fi = fds.indexOf(fo), Lw = treeLayout('m', 'w', ms.map(m => m.n)), Ln = treeLayout('m', 'n', ms.map(m => m.n));
+    const nodes = ms.map((m, i) => {
+      const f = Core.best(M, S, m, H, 'miss');
+      return `<button type="button" class="rn mj ${isOpenFit(f) ? 'open' : ''} ${twoLine(m.n, 'w') ? 'l2w' : ''} ${twoLine(m.n, 'n') ? 'l2n' : ''}" data-pick="${esc(m.id)}" aria-pressed="${sel === m}" style="${posVars(Lw, Ln, i)};--d:${150 + i * 45}ms">
+        ${ic(m.ic, '#1a1230', 'sm')}<span class="rn-n">${wbrName(m.n)}</span><small>${G.target === m.id ? '★ 목표' : !f.tot ? '' : f.missing ? `${f.missing}과목 더` : '열림!'}</small></button>`;
+    }).join('');
+    return `${tabs}<div class="radial lv-m${anim}" id="rtree" style="--arw:${Lw.W}/${Lw.H};--arn:${Ln.W}/${Ln.H};--fxw:${Fw.pts[fi][0]}%;--fyw:${Fw.pts[fi][1]}%;--fxn:${Fn.pts[fi][0]}%;--fyn:${Fn.pts[fi][1]}%">${svg(treeLines(Lw, Ln, 150, 45))}
+      <button type="button" class="rn c" data-fld="" style="--fc:${FCOL[fo] || '#ffe08a'}" aria-label="${esc(FIELD[fo] || fo)} · 계열 모두 보기로 돌아가기"><span class="rn-n">${esc(FIELD[fo] || fo)}</span><small>◀ 계열 모두</small></button>${nodes}</div>`;
+  }
+  // 나무를 그린 뒤: 가운데에 모여 있던 칸이 제자리로 펼쳐짐(움직임 줄이기 설정이면 바로 제자리)
+  function treeGo() {
+    const t = $('#rtree'); if (!t || !t.classList.contains('pre')) return;
+    void t.offsetWidth;
+    requestAnimationFrame(() => requestAnimationFrame(() => { t.classList.remove('pre'); setTimeout(() => t.classList.remove('go'), 1600); }));
+  }
+  // 노선도 옆 칸: 이 학과에서 배우는 것 · 졸업하면(직업, 진출 분야, 자격). 커리어넷 학과정보를 바탕으로 새로 쓴 글(링크 없음, 선생님 요청)
+  function vInfo(m) {
+    const P = [['기업', 'building', '기업·산업체'], ['연구', 'microscope', '학계·연구기관'], ['공공', 'building-bank', '정부·공공기관']];
+    const learn = m.cs.length ? `<ul class="mcs">${m.cs.map(c => `<li><b>${esc(c.n)}</b>${c.d ? `<span>${esc(c.d)}</span>` : ''}</li>`).join('')}</ul>`
+      : m.s.length ? `<p>${m.s.map(esc).join(' · ')}</p>` : '<p class="note">준비 중이에요.</p>';
+    const jobs = m.jobs.length ? m.jobs : m.j;
+    const paths = P.filter(p => m.paths[p[0]]);
+    return `<h2>${ic('books', '#24407a', 'x2')} ${esc(m.n)} 알아보기</h2>
+      <h3>${ic('book-2', '#24407a', 'sm')} 대학에서 이런 과목을 배워요</h3>${learn}
+      <h3>${ic('briefcase', '#24407a', 'sm')} 졸업하면 이런 일을 해요</h3>${jobs.length ? `<div class="chips mjobs">${jobs.map(j => `<span class="chip">${esc(j)}</span>`).join('')}</div>` : '<p class="note">준비 중이에요.</p>'}
+      ${paths.length ? `<h3>${ic('route', '#24407a', 'sm')} 이런 곳으로 진출해요</h3><dl class="paths">${paths.map(p => `<dt>${ic(p[1], '#24407a', 'sm')} ${p[2]}</dt><dd>${esc(m.paths[p[0]])}</dd>`).join('')}</dl>` : ''}
+      ${m.certs.length ? `<h3>${ic('certificate', '#24407a', 'sm')} 관련 자격</h3><div class="chips">${m.certs.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div>` : ''}
+      ${m.fit ? `<div class="box info">${ic('user-check', '#1d3577', 'sm')} 이런 학생에게: ${esc(m.fit)}</div>` : ''}
+      <p class="src">${srcLine(m)}<br>과목 이름과 진로는 대학마다 조금씩 달라요.</p>`;
+  }
+  // 학과 정보 출처 한 줄: '초안(Claude 작성) · 커리어넷 수학과(seq=298) 확인 2026-12-04' → 읽기 쉬운 말로(바로가기 링크는 넣지 않음)
+  function srcLine(m) {
+    const cn = /커리어넷 (.+?)\(seq=\d+\) 확인 (\d{4}-\d{2}-\d{2})/.exec(m.src || '');
+    return cn ? `출처: 커리어넷(한국직업능력연구원) ‘${esc(cn[1])}’ 학과정보를 바탕으로 짧게 다시 썼어요 · 확인 ${cn[2]}` : `학과 정보: ${esc(m.src || '초안')}`;
+  }
   function vGoal() {
-    const fields = ['전체', ...new Set(M.majors.map(m => m.f))];
     const H = Core.hadMap(M, S);
-    const list = M.majors.filter(m => G.field === '전체' || m.f === G.field);
     const sel = G.goalSel && M.byId[G.goalSel] ? M.byId[G.goalSel] : null;
-    return `<div class="cols"><section class="win"><h2>${ic('target', '#ffe08a')} 학과 고르기</h2>
-      <div class="filters">${fields.map(f => `<button type="button" data-field="${esc(f)}" aria-pressed="${G.field === f}">${esc(f)}</button>`).join('')}</div>
+    const my = G.char && G.char.c, tgt = G.target && M.byId[G.target];
+    if (G.gOpen === undefined) G.gOpen = sel ? sel.f : null;
+    const asList = G.gView === 'list' || !!G.q;
+    const groups = fieldsOfMajors().map(fd => {
+      const ms = M.majors.filter(m => m.f === fd), fits = ms.map(m => Core.best(M, S, m, H, 'miss'));
+      const openN = fits.filter(f => !f.missing && f.tot).length, hits = ms.filter(qHit).length;
+      const isOpen = G.q ? hits > 0 : G.gOpen === fd;
+      return `<details class="fgrp" data-fgrp="${esc(fd)}" ${isOpen ? 'open' : ''} ${G.q && !hits ? 'hidden' : ''}>
+        <summary><span class="fg-n">${esc(FIELD[fd] || fd)}</span><span class="fg-tags">${my === fd ? '<i class="tg me">내 계열</i>' : ''}${tgt && tgt.f === fd ? '<i class="tg tg-t">★ 목표</i>' : ''}<small>학과 ${ms.length}개${openN ? ` · <b>열림 ${openN}</b>` : ''}</small></span></summary>
+        <div class="mgrid">${ms.map((m, i) => { const f = fits[i]; return `<button type="button" class="mt ${!f.missing && f.tot ? 'open' : ''}" data-pick="${esc(m.id)}" aria-pressed="${sel === m}" ${G.q && !qHit(m) ? 'hidden' : ''}><span class="top">${ic(m.ic, '#1a1230')}${esc(m.n)}</span><small>${G.target === m.id ? '★ 목표 · ' : ''}${!f.tot ? '' : f.missing ? `${f.missing}과목 더` : '열림!'}</small></button>`; }).join('')}</div></details>`;
+    }).join('');
+    return `<section class="win" id="treeWin"><div class="tw-h"><h2>${ic('target', '#ffe08a')} 학과 고르기</h2>
+        <div class="rtabs vtog" role="group" aria-label="보기 방식"><button type="button" data-gview="tree" aria-pressed="${G.gView !== 'list'}">${ic('sitemap', '#fdf8ea', 'sm')} 나무로 보기</button><button type="button" data-gview="list" aria-pressed="${G.gView === 'list'}">${ic('list', '#fdf8ea', 'sm')} 목록으로 보기</button></div></div>
       <input class="txt" type="search" id="mq" placeholder="학과 이름 찾기" value="${esc(G.q)}" aria-label="학과 이름 찾기" style="width:calc(100% - 8px)">
-      <div class="mgrid" style="margin-top:14px">${list.map(m => { const f = Core.best(M, S, m, H, 'miss'); return `<button type="button" class="mt ${!f.missing && f.tot ? 'open' : ''}" data-pick="${esc(m.id)}" aria-pressed="${sel === m}" ${G.q && !m.n.includes(G.q) ? 'hidden' : ''}><span class="top">${ic(m.ic, '#1a1230')}${esc(m.n)}</span><small>${G.target === m.id ? '★ 목표 · ' : ''}${!f.tot ? '' : f.missing ? `${f.missing}과목 더` : '열림!'}</small></button>`; }).join('') || '<p class="note">찾는 학과가 없어요.</p>'}</div>
+      <div id="treeBox" ${asList ? 'hidden' : ''}><p class="note">계열을 누르면 그 계열 학과가 펼쳐져요. 가운데를 누르면 다시 계열 모두.</p>${vTree(H, sel, my, tgt)}</div>
+      <div id="listBox" ${asList ? '' : 'hidden'}><p class="note">계열을 누르면 그 계열 학과가 펼쳐져요.</p><div class="fgrps">${groups}</div><p class="note" id="mqNone" ${G.q && !M.majors.some(qHit) ? '' : 'hidden'}>찾는 학과가 없어요.</p></div>
       <p class="note">학과 목록은 계속 늘려 가요. 권장과목은 지원 자격이 아니라 평가 참고예요.</p></section>
-      <section class="win light pxbox" id="routeBox" style="--b1:#cfc4a4">${sel ? vRoute(sel) : `<h2>${ic('route', '#24407a')} 노선도</h2><p>왼쪽에서 가고 싶은 학과를 고르면, 우리 학교 편성표에서 어떤 과목을 언제 들으면 되는지 노선도로 보여 줘요.</p>`}</section></div>`;
+      <div class="gcols ${sel ? '' : 'one'}"><section class="win light pxbox" id="routeBox" style="--b1:#cfc4a4">${sel ? vRoute(sel) : `<h2>${ic('route', '#24407a')} 노선도</h2><p>가고 싶은 학과를 고르면, 우리 학교 편성표에서 어떤 과목을 언제 들으면 되는지 노선도로 보여 줘요. 그 학과에서 배우는 것과 졸업 후 진로도 옆에 함께 펼쳐져요.</p>`}</section>
+      ${sel ? `<section class="win light pxbox" id="infoBox" style="--b1:#cfc4a4">${vInfo(sel)}</section>` : ''}</div>`;
   }
   function vRoute(m) {
     let ri = G.goalRi != null && G.goalSel === m.id ? G.goalRi : (G.target === m.id ? G.ri : Core.best(M, S, m, null, 'miss').ri);
@@ -581,28 +714,36 @@
       const fx = open && !items.length ? fixedOnly(s.key) : [];
       return `<li class="${open ? (Core.stageState(M, S, s.key) === 'done' ? 'done' : '') : 'lockd'}"><b>${s.name}</b>${open ? '' : ' <span class="badge lock">들은 학기</span>'}
         <div class="stops">${items.map(c => { const have = H.get(c) === s.key || (!open); const cp = open && !S.picks.has(`${s.key}|${c}`) ? Core.canPick(M, S, s.key, c) : { ok: true };
-          return `<button type="button" class="stop ${kind.get(c)} ${have && H.has(c) ? 'have' : ''} ${!cp.ok && cp.why !== 'full' ? 'no' : ''}" data-course="${esc(c)}" data-sem="${s.key}"><span class="k">${KN[kind.get(c)]}</span>${esc(c)}${H.get(c) === s.key ? ' ✔' : ''}</button>`; }).join('') || fx.map(c => `<button type="button" class="stop fix" data-course="${esc(c)}" data-sem="${s.key}"><span class="k">지정</span>${esc(c)}</button>`).join('') + (fx.length ? '<span class="note">학교 지정 과목만 들어요</span>' : '') || '<span class="note">이 학기엔 필요한 장비 없음</span>'}</div></li>`;
+          return `<button type="button" class="stop ${kind.get(c)} ${have && H.has(c) ? 'have' : ''} ${!cp.ok && cp.why !== 'full' ? 'no' : ''}" data-course="${esc(c)}" data-sem="${s.key}"><span class="k">${KN[kind.get(c)]}</span>${esc(c)}${H.get(c) === s.key ? ' ✔' : ''}</button>`; }).join('') || fx.map(c => `<button type="button" class="stop fix" data-course="${esc(c)}" data-sem="${s.key}"><span class="k">지정</span>${esc(c)}</button>`).join('') + (fx.length ? '<span class="note">학교 지정 과목만 들어요</span>' : '') || '<span class="note">이 학기엔 필요한 스킬 없음</span>'}</div></li>`;
     }).join('');
     const warns = Core.routeWarnings(M, S, m, ri);
-    return `<h2>${ic(m.ic, '#24407a', 'x2')} ${esc(m.n)} 노선도</h2>
+    return `<div class="rt-h"><h2>${ic(m.ic, '#24407a', 'x2')} ${esc(m.n)} 노선도</h2><button class="pxbtn plain sm" type="button" data-act="up">▲ 학과 다시 고르기</button></div>
       <p class="note" style="margin-top:0">${esc(m.d)}</p>
       ${m.rules.length > 1 ? `<div class="rtabs">${m.rules.map((r, i) => `<button type="button" data-ri="${i}" aria-pressed="${i === ri}">${esc(ruleName(r))}</button>`).join('')}</div>` : ''}
       <ol class="line">${stops}</ol>
       ${f.fixedOk.length ? `<div class="box ok">${ic('circle-check', '#0e4a2a', 'sm')} 학교 지정 과목으로 이미 충족: ${f.fixedOk.map(esc).join(', ')}</div>` : ''}
       ${f.nof.map(g => `<div class="box ${g.got >= g.n ? 'ok' : 'warn'}">조건: ${esc(g.label)} · 지금 ${Math.min(g.got, g.n)}/${g.n}</div>`).join('')}
-      ${f.off.length ? `<div class="box warn">우리 학교에 없는 과목: ${f.off.map(esc).join(', ')} → 공동교육과정·온라인학교를 담임 선생님과 알아봐요.</div>` : ''}
+      ${f.off.length ? `<div class="box warn">우리 학교에 없는 과목: ${f.off.map(esc).join(', ')} → 공동 교육과정·온라인학교를 담임 선생님과 알아봐요(3·4층 소강의실에 적어 둘 수 있어요).</div>` : ''}
       ${f.missCore.some(x => x.late) ? `<div class="box warn">지난 학기에만 열렸던 과목: ${f.missCore.filter(x => x.late).map(x => esc(x.c)).join(', ')}</div>` : ''}
       ${warns.map(w => `<div class="box warn">${w.kind === 'core' ? `블록 ${esc(w.b.id)}(${w.s.name})에 필요한 과목이 ${w.n}개인데 ${w.b.pick}개만 고를 수 있어요. 담임 선생님과 우선순위를 정해요.` : `블록 ${esc(w.b.id)}(${w.s.name})는 ${w.b.pick}칸이라 권장 과목까지 다 담을 수 없어요. 핵심부터 담아요.`}</div>`).join('')}
       ${f.r.ex ? `<div class="box info">${/커리어넷/.test(f.r.u) ? '이 학과는 대학 공식 권장과목 자료가 아직 없어 커리어넷의 관련 선택 과목(2022 개정, 우리 학교에 있는 과목만)을 예시로 보여 줘요. ‘3과목 이상’은 길을 보여 주려고 정한 게임 기준이고, 대학이 정한 기준이 아니에요.' : '이 학과는 공식 권장과목이 없어 연계 추천 예시로 보여 줘요.'}</div>` : ''}
       <div class="row" style="margin-top:14px">
-        ${G.readonly ? '' : `<button class="pxbtn" type="button" data-act="equip">${ic('sword', '#1a1230')} 이 경로로 장착하기</button>`}
-        <button class="pxbtn ${G.target === m.id && G.ri === ri ? 'green' : 'plain'}" type="button" data-act="target">${G.target === m.id && G.ri === ri ? '★ 목표 학과' : '목표로 정하기'}</button>
+        ${G.readonly ? '' : `<button class="pxbtn" type="button" data-act="equip">${ic('sword', '#1a1230')} 이 경로로 스킬 익히기</button>`}
+        <button class="pxbtn ${G.target === m.id && G.ri === ri ? 'green' : 'plain'}" type="button" data-act="target">${G.target === m.id && G.ri === ri ? '★ 전직 목표' : '전직 목표로 정하기'}</button>
         <button class="pxbtn plain" type="button" data-major="${esc(m.id)}">학과 소개</button></div>
       <p class="src">기준: ${esc(f.r.src)}<br>권장과목은 지원 자격이 아니라 평가 참고예요. 대학마다 다르니 꼭 대학 안내를 확인해요.</p>`;
   }
   $('#view').addEventListener('click', e => {
     const v = $('#view');
-    const fb = e.target.closest('[data-field]'); if (fb) { G.field = fb.dataset.field; v.innerHTML = vGoal(); return; }
+    // 나무: 계열 펼치기·접기
+    const fl = e.target.closest('[data-fld]'); if (fl && fl.closest('#treeWin')) {
+      const fd = fl.dataset.fld || null, from = G.gOpen; G.gOpen = fd; G.rAnim = true;
+      const y = scrollY; v.innerHTML = vGoal(); treeGo(); sfx('select');
+      const nb = fd ? v.querySelector('#rtree .rn.c') : v.querySelector(`#rtree .rn.fd[data-fld="${CSS.escape(from || '')}"]`) || v.querySelector('#rtree .rn.fd');
+      if (nb && !fl.closest('.rfld')) nb.focus({ preventScroll: true });
+      holdY(y); return;
+    }
+    const gv = e.target.closest('[data-gview]'); if (gv) { G.gView = gv.dataset.gview; const y = scrollY; v.innerHTML = vGoal(); holdY(y); const b = v.querySelector(`[data-gview="${G.gView}"]`); if (b) b.focus({ preventScroll: true }); return; }
     const pk = e.target.closest('[data-pick]'); if (pk) {
       G.goalSel = pk.dataset.pick; G.goalRi = null; history.replaceState(null, '', '#/goal/' + encodeURIComponent(G.goalSel));
       const y = scrollY; v.innerHTML = vGoal();
@@ -612,10 +753,11 @@
     const rt = e.target.closest('[data-ri]'); if (rt) { G.goalRi = +rt.dataset.ri; $('#routeBox').innerHTML = vRoute(M.byId[G.goalSel]); return; }
     const st = e.target.closest('.stop'); if (st) { openCourse(st.dataset.sem, st.dataset.course); return; }
     const act = e.target.closest('[data-act]'); if (!act || !G.goalSel) return;
+    if (act.dataset.act === 'up') { const tw = $('#treeWin'); if (tw) tw.scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' }); return; }
     const m = M.byId[G.goalSel], ri = G.goalRi != null ? G.goalRi : (G.target === m.id ? G.ri : Core.best(M, S, m, null, 'miss').ri);
     if (act.dataset.act === 'target') {
-      if (G.target === m.id && G.ri === ri) { G.target = null; toast('목표 학과를 지웠어요'); }
-      else { G.target = m.id; G.ri = ri; toast(`${jo(m.n, '을', '를')} 목표로 정했어요`); }
+      if (G.target === m.id && G.ri === ri) { G.target = null; toast('전직 목표를 지웠어요'); }
+      else { G.target = m.id; G.ri = ri; toast(`${jo(m.n, '을', '를')} 전직 목표로 정했어요`); }
       markDirty(); $('#routeBox').innerHTML = vRoute(m); return;
     }
     if (act.dataset.act === 'equip') confirmRoute(m, ri);
@@ -637,26 +779,38 @@
   $('#view').addEventListener('input', e => {
     if (e.target.id !== 'mq') return;
     G.q = e.target.value.trim();
-    document.querySelectorAll('.mgrid .mt').forEach(b => { b.hidden = !!G.q && !(M.byId[b.dataset.pick] || {}).n.includes(G.q); });
+    document.querySelectorAll('.fgrp').forEach(d => {
+      let hits = 0;
+      d.querySelectorAll('.mt').forEach(b => { const hit = qHit(M.byId[b.dataset.pick] || { n: '' }); if (hit) hits++; b.hidden = !!G.q && !hit; });
+      d.hidden = !!G.q && !hits; d.open = G.q ? hits > 0 : G.gOpen === d.dataset.fgrp;
+    });
+    const tb = $('#treeBox'), lb = $('#listBox'), asList = G.gView === 'list' || !!G.q; if (tb && lb) { tb.hidden = asList; lb.hidden = !asList; }
+    const no = $('#mqNone'); if (no) no.hidden = !G.q || M.majors.some(qHit);
   });
+  // 계열 펼치기: 하나를 펼치면 나머지는 접는다(찾는 중에는 그대로)
+  $('#view').addEventListener('toggle', e => {
+    const d = e.target; if (!d.classList || !d.classList.contains('fgrp') || G.q) return;
+    if (d.open) { G.gOpen = d.dataset.fgrp; document.querySelectorAll('.fgrp[open]').forEach(o => { if (o !== d) o.open = false; }); }
+    else if (G.gOpen === d.dataset.fgrp) G.gOpen = null;
+  }, true);
 
   function confirmRoute(m, ri) {
     const { picks, dropped } = Core.routePicks(M, S, m, ri);
     const add = [...picks].filter(k => !S.picks.has(k)), del = [...S.picks].filter(k => !picks.has(k));
-    if (!add.length && !del.length) { toast('이미 이 경로대로 장착되어 있어요'); return; }
+    if (!add.length && !del.length) { toast('이미 이 경로대로 스킬을 익혔어요'); return; }
     const li = ks => ks.map(k => `<li>${Core.semName(k.slice(0, 3))} · ${esc(k.slice(4))}</li>`).join('');
-    sheet(`<h2>${ic('route', '#24407a')} 이 경로로 장착할까요?</h2>
+    sheet(`<h2>${ic('route', '#24407a')} 이 경로로 스킬을 익힐까요?</h2>
       <p>${esc(m.n)}(${esc(ruleName(m.rules[ri]))})에 필요한 과목을 열린 학기에 채워요. 남는 칸은 원래 고른 과목을 그대로 둬요.</p>
-      ${add.length ? `<h3>새로 끼울 과목 ${add.length}</h3><ul>${li(add)}</ul>` : ''}
-      ${del.length ? `<h3>빠지는 과목 ${del.length}</h3><ul>${li(del)}</ul>` : ''}
+      ${add.length ? `<h3>새로 익힐 스킬 ${add.length}</h3><ul>${li(add)}</ul>` : ''}
+      ${del.length ? `<h3>지워지는 스킬 ${del.length}</h3><ul>${li(del)}</ul>` : ''}
       ${dropped.length ? `<div class="box warn">칸이 모자라 못 넣은 과목: ${[...new Set(dropped.map(d => d.c))].map(esc).join(', ')}</div>` : ''}
-      <div class="acts"><button class="pxbtn" type="button" data-ok>장착하기</button><button class="pxbtn plain" type="button" data-no>그만두기</button></div>`);
+      <div class="acts"><button class="pxbtn" type="button" data-ok>스킬 익히기</button><button class="pxbtn plain" type="button" data-no>그만두기</button></div>`);
     $('#sheetBody').onclick = e => {
       if (e.target.closest('[data-no]')) return closeSheet();
       if (!e.target.closest('[data-ok]')) return;
       S.picks = new Set(picks); Core.prune(M, S);
       if (!G.target) { G.target = m.id; G.ri = ri; }
-      closeSheet(); markDirty(); toast(`${m.n} 경로로 장착했어요!`); route(true);
+      closeSheet(); markDirty(); World.skillFx(ic(m.ic, '#1a1230', 'x2'), `${m.n} 경로`, `스킬 ${add.length}개 익힘`, 'learn'); route(true);
     };
   }
 
@@ -669,11 +823,17 @@
     const gs = Object.entries(cr.byGroup).sort((a, b) => b[1] - a[1]);
     const gmax = Math.max(1, ...gs.map(x => x[1]));
     const std = cr.std;
-    return `<section class="win"><h2>${ic('list-check', '#ffe08a')} 학기·학년별 이수학점</h2>
+    const jr = Core.SEMS.filter(k => jointOf(k).length).map(k => jointOf(k).map(x => `<tr><td>${Core.semName(k)}</td><td>${esc(x.n)}</td><td class="n">${x.cr}학점</td></tr>`).join('')).join('');
+    const jopen = Core.SEMS.filter(k => +k[0] >= 2 && Core.isOpen(S, k));
+    return `<section class="win"><h2>${ic('list-check', '#ffe08a')} 모험 기록 · 학기·학년별 이수학점</h2>
       <div class="scroll"><table class="ctable"><thead><tr><th>학기</th><th class="n">학점(지금/편성)</th><th></th><th></th></tr></thead><tbody>${body}
       <tr class="sum"><td>3년 합계(교과)</td><td class="n">${cr.total.got} / ${cr.total.planned}</td><td>${bar(cr.total.got, cr.total.planned)}</td><td></td></tr></tbody></table></div>
-      <p class="note">'지금'은 장착한 과목(지정 과목 포함) 학점, '편성'은 칸을 다 채웠을 때 학점이에요. 졸업 기준: 교과 ${std.subjectTotal}학점 + 창의적 체험활동 ${std.activity}학점 = ${std.subjectTotal + std.activity}학점.
+      <p class="note">'지금'은 익힌 스킬(지정 과목 포함) 학점, '편성'은 칸을 다 채웠을 때 학점이에요. 공동 교육과정 학점은 아래에 따로 더해요. 졸업 기준: 교과 ${std.subjectTotal}학점 + 창의적 체험활동 ${std.activity}학점 = ${std.subjectTotal + std.activity}학점.
       ${cr.total.planned !== std.subjectTotal ? `<br>지금 편성표의 교과 합계는 ${cr.total.planned}학점이에요(편성표를 다시 받으면 맞춰져요).` : ''}</p></section>
+      <section class="win"><h2>${ic('users', '#ffe08a')} 공동 교육과정 <small>${jointTotal() ? `+${jointTotal()}학점` : ''}</small></h2>
+        ${jr ? `<div class="scroll"><table class="ctable"><thead><tr><th>학기</th><th>과목</th><th class="n">학점</th></tr></thead><tbody>${jr}</tbody></table></div>` : '<p class="note">적어 둔 공동 교육과정이 없어요.</p>'}
+        <p class="note">다른 학교·온라인에서 함께 듣는 수업이에요. 다 들으면 이수 학점으로 인정되고 학교생활기록부에 기록돼요. 실제 수강 신청은 담임 선생님 안내를 따라요.</p>
+        ${jopen.length && !G.readonly ? `<button class="pxbtn sm" type="button" data-joint>공동 교육과정 적기</button>` : ''}</section>
       <div class="cols"><section class="win"><h2>${ic('book', '#ffe08a')} 교과별 학점</h2><div class="groups">${gs.map(([g, v]) => `<div><span>${esc(g)}</span>${bar(v, gmax)}<span>${v}</span></div>`).join('')}</div></section>
       <section class="win"><h2>${ic('alert-triangle', '#ffe08a')} 기초 교과(국어·수학·영어)</h2>
         <p class="meter" style="font-size:16px">${cr.basic.got} / ${cr.basic.max}학점 이하 <span class="bar ${cr.basic.over ? 'over' : ''}" style="width:180px"><i style="width:${Math.min(100, cr.basic.got / Math.max(cr.basic.max, cr.basic.got) * 100)}%"></i></span></p>
@@ -684,9 +844,9 @@
   function buildResult(e) {
     const el = $('#result');
     const nOpen = e.open.length;
-    el.innerHTML = `<h2>지금 장비로 열린 길 <b>${nOpen}갈래</b></h2>
+    el.innerHTML = `<h2>지금 스킬로 전직할 수 있는 길 <b>${nOpen}갈래</b></h2>
       <p class="hint">같은 과목으로 여러 학과에 갈 수 있어요. 여기 나온 길 중 하나로 정해진 게 아니에요. 누르면 학과 소개를 봐요.</p>
-      ${e.fields.map(g => `<div class="grp"><span class="tag f-${esc(g.f)}">${esc(g.f)}</span>${g.list.map(x => `<button type="button" class="m pxbox" data-major="${esc(x.m.id)}">${esc(x.m.n)}</button>`).join('')}</div>`).join('') || '<p class="note">아직 열린 길이 없어요. 아래 한두 과목만 더하면 열리는 길을 보세요.</p>'}
+      ${e.fields.map(g => `<div class="grp"><span class="tag f-${esc(g.f)}">${esc(FIELD[g.f] || g.f)}</span>${g.list.map(x => `<button type="button" class="m pxbox" data-major="${esc(x.m.id)}">${esc(x.m.n)}</button>`).join('')}</div>`).join('') || '<p class="note">아직 열린 길이 없어요. 아래 한두 과목만 더하면 열리는 길을 보세요.</p>'}
       <h3>한두 과목만 더하면 열리는 길</h3>
       <ul class="near">${e.near.slice(0, 10).map(x => `<li><button type="button" class="m pxbox" data-major="${esc(x.m.id)}">${esc(x.m.n)}</button><span class="slots" aria-hidden="true">${'<i></i>'.repeat(x.f.missing)}</span><span class="cnt">${x.f.missing}과목만 더</span><span class="need">+ ${x.need.map(esc).join(', ')}</span></li>`).join('') || '<li class="note">없음</li>'}</ul>
       <p class="src">기준: 대학 권장과목 안내(대학·연도는 학과 노선도에 표시), 인문·사회 일부는 연계 추천(예시). 권장과목은 지원 자격이 아니라 평가 참고예요. 어느 길로 갈지는 내가 정해요.</p>`;
@@ -695,16 +855,16 @@
   async function endingFlow(g) {
     if (!ME) return loginFlow(g);
     showScreen('hat'); $('#banner').hidden = true; $('#result').hidden = true; scene.clear(); whoEl.hidden = false;
-    $('#hatFoot').innerHTML = `<a class="pxbtn plain" href="#/map">◀ 월드맵으로</a><span>${esc(ME.me.이름)} · ${esc(ME.round || '')}</span>`;
+    $('#hatFoot').innerHTML = `<a class="pxbtn plain" href="#/roof">◀ 옥상으로</a><span>${esc(ME.me.이름)} · ${esc(ME.round || '')}</span>`;
     await saveNow();
     const e = Core.ending(M, S), cr = Core.credits(M, S), empty = Core.emptySlots(M, S);
     setMode('idle');
     if (!S.picks.size) {
-      await line('흥, 장비가 하나도 없지 않느냐! 장비창에서 과목부터 골라 오거라.', { g, mode: 'puzzled', wait: false });
-      const c = await choose(['장비창으로', '월드맵으로'], g);
-      location.hash = c ? '#/map' : '#/stage/' + firstOpenStage(); return;
+      await line('흥, 익힌 스킬이 하나도 없지 않느냐! 교실에서 스킬부터 익혀 오거라.', { g, mode: 'puzzled', wait: false });
+      const c = await choose([`${floorOf(firstOpenStage())}층 교실로`, '학교 지도로'], g);
+      if (c) location.hash = '#/map'; else { G.stage = firstOpenStage(); enterSchool(); } return;
     }
-    await line('흥, 돌아왔군. 어디 네가 모은 장비 좀 보자…', { g });
+    await line('흥, 옥상까지 올라왔군. 어디 네가 익힌 스킬 좀 보자…', { g });
     const some = [...S.picks].slice(-4).map(k => k.slice(4));
     await line(`흠… ${some.join(', ')}… 흐으음…`, { g, mode: 'think', wait: false });
     scene.hat.shake = 1; await wait(900, g); scene.hat.shake = 2; await wait(800, g); scene.hat.shake = 0;
@@ -724,32 +884,32 @@
     const last = ME.last;
     if (G.readonly) {
       await line(last ? `네가 낸 결과는 ${fmtTime(last.at)}에 받아 두었다. 지금은 바꿀 수 없는 기간이다.` : '지금은 내는 기간이 아니다.', { g, mode: 'idle', wait: false });
-      const c = await choose(['열린 길 자세히 보기', '월드맵으로'], g);
-      if (c === 0) { $('#result').scrollIntoView({ behavior: RM ? 'auto' : 'smooth' }); await choose(['월드맵으로'], g); }
+      const c = await choose(['열린 길 자세히 보기', '학교 지도로'], g);
+      if (c === 0) { $('#result').scrollIntoView({ behavior: RM ? 'auto' : 'smooth' }); await choose(['학교 지도로'], g); }
       location.hash = '#/map'; return;
     }
     await line('어느 학과로 갈지는 네가 고르는 거다. 이대로 내겠느냐? 마감 전까지는 몇 번이고 다시 낼 수 있다.', { g, mode: 'happy', wait: false });
     for (;;) {
-      const c = await choose(['이걸로 낼게요', '열린 길 자세히 보기', '장비 바꾸러 가기'], g);
+      const c = await choose(['이걸로 낼게요', '열린 길 자세히 보기', '스킬 바꾸러 가기'], g);
       if (c === 1) { $('#result').scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' }); continue; }
-      if (c === 2) { location.hash = '#/stage/' + G.stage; return; }
+      if (c === 2) { enterSchool(); return; }
       if (empty || cr.basic.over) {
         await line(empty ? `빈 칸이 ${empty}개인데 정말 내겠느냐? 담임 선생님이 보시면 빈 칸이 보인다.` : '국·수·영이 기준을 넘는데 정말 내겠느냐?', { g, mode: 'puzzled', wait: false });
         const c2 = await choose(['그래도 낼게요', '돌아가서 고칠게요'], g);
-        if (c2 === 1) { location.hash = '#/stage/' + G.stage; return; }
+        if (c2 === 1) { enterSchool(); return; }
       }
       setMode('think'); sayEl.textContent = '( 모자가 제출서를 받아 적는다… )';
       try {
-        const body = { round: ME.round || '', sems: Core.toSems(M, S), top: e.open.slice(0, 5).map(x => x.m.n).join('/'), openN: e.open.length, empty, basic: cr.basic.got, ver: BOOT.ver };
+        const body = { round: ME.round || '', sems: Core.toSems(M, S), top: e.open.slice(0, 5).map(x => x.m.n).join('/'), openN: e.open.length, empty, basic: cr.basic.got, char: G.char, joint: G.joint || {}, ver: BOOT.ver };
         const r = await API.submit(body);
         ME.last = { 회차: ME.round, at: r.at, sems: body.sems };
         setMode('happy'); scene.burst(20); scene.confetti(40);
         let diffTxt = '';
         if (ME.prev && ME.prev.sems) { const d = Core.diffSems(ME.prev.sems, body.sems), parts = Object.entries(d).map(([k, v]) => `${Core.semName(k)}: ${v.minus.map(x => '−' + x).concat(v.plus.map(x => '+' + x)).join(' ')}`); if (parts.length) diffTxt = ' 지난번과 바뀐 과목 — ' + parts.join(' / '); }
         await line(`받았다! ${fmtTime(r.at)}에 낸 것으로 적어 두마.${diffTxt}`, { g });
-        await line('마음이 바뀌면 장비를 바꿔 끼우고 다시 오거라. 마감 전까지는 마지막에 낸 것이 남는다.', { g, mode: 'idle', wait: false });
-        const c3 = await choose(['열린 길 다시 보기', '월드맵으로'], g);
-        if (c3 === 0) { $('#result').scrollIntoView({ behavior: RM ? 'auto' : 'smooth' }); await choose(['월드맵으로'], g); }
+        await line('마음이 바뀌면 스킬을 바꿔 익히고 다시 오거라. 마감 전까지는 마지막에 낸 것이 남는다.', { g, mode: 'idle', wait: false });
+        const c3 = await choose(['열린 길 다시 보기', '학교 지도로'], g);
+        if (c3 === 0) { $('#result').scrollIntoView({ behavior: RM ? 'auto' : 'smooth' }); await choose(['학교 지도로'], g); }
         location.hash = '#/map'; return;
       } catch (err) {
         if (err === ABORT) throw err;
@@ -758,11 +918,492 @@
     }
   }
 
+  /* ═════════════════ 게임 세계: 캐릭터 · 정문 · 학교 지도 · 층 · 스킬 · 공동 교육과정 · 옥상 ═════════════════ */
+  const FIELD = { 인문: '인문계열', 사회: '사회·경상계열', 자연: '자연계열', 공학: '공학계열', 의약: '의약계열', 교육: '교육계열', '': '아직 안 정함' };
+  const FIELD_DESC = {
+    인문: '말과 글, 역사와 생각을 깊이 읽는 계열이에요. 국어국문·사학·영어영문 같은 학과로 이어져요.',
+    사회: '사람과 사회, 돈과 제도가 움직이는 원리를 다루는 계열이에요(경영·경제 같은 경상계열 포함). 경영·경제·법·행정·미디어 같은 학과로 이어져요.',
+    자연: '자연 현상을 관찰하고 수와 실험으로 밝히는 계열이에요. 수학·물리·화학·생명과학 같은 학과로 이어져요.',
+    공학: '과학과 수학으로 무언가를 설계하고 만드는 계열이에요. 컴퓨터·기계·전자·건축 같은 학과로 이어져요.',
+    의약: '사람과 생명의 건강을 지키는 계열이에요. 의예·약학·간호 같은 학과로 이어져요.',
+    교육: '배우고 가르치는 일을 탐구하는 계열이에요. 교육학·초등교육 같은 학과로 이어져요.',
+    '': '아직 정하지 않아도 괜찮아요. 스킬을 익히다 보면 옥상에서 갈 수 있는 길이 보여요.',
+  };
+  const AXES = ['국어', '수학', '영어', '사회', '과학', '예체능·교양'];
+  const axisOf = g => AXES.includes(g) ? g : /역사|도덕/.test(g || '') ? '사회' : '예체능·교양';
+  const AX_DESC = {
+    국어: '말하고 듣고 읽고 쓰는 힘이에요. 모든 과목의 바탕이 되는 기본 스킬이에요.',
+    수학: '수와 식, 도형과 변화를 논리로 다루는 힘이에요. 자연·공학·경상 계열의 기본기예요.',
+    영어: '영어로 읽고 듣고 표현하는 힘이에요. 어느 학과에서나 자료를 넓게 읽게 해 줘요.',
+    사회: '사회와 역사, 사람과 제도를 이해하는 힘이에요. 2학년 사회 선택 스킬의 바탕이에요.',
+    과학: '자연을 관찰하고 실험으로 확인하는 힘이에요. 2학년 물리학·화학·생명과학·지구과학으로 이어져요.',
+    '예체능·교양': '몸과 마음, 감성과 진로를 가꾸는 스킬이에요.',
+  };
+  const FLOOR_T = { 1: '중앙 현관', 2: '1학년 · 기본 스킬', 3: '2학년 · 선택 스킬', 4: '3학년 · 선택 스킬', 5: '특별실 · 모험 기록', 6: '옥상 · 전직의 장소' };
+  const floorOf = k => Math.min(4, Math.max(2, +String(k || '2')[0] + 1));
+  const meSprite = () => ({ look: G.char ? G.char.l : 0, cls: G.char ? G.char.c : '' });
+  const sfx = n => World.sfx(n);
+  const gameHome = () => G.char ? '#/floor/' + floorOf(G.stage) : '#/char/new';
+  const jointOf = k => (G.joint && G.joint[k]) || [];
+  const jointTotal = () => Core.jointCredits(G.joint);
+  // 계열 추천 스킬: 그 계열 학과 기준에 나오는 과목(학교 지정 제외)
+  function fieldCourses(f) {
+    const cnt = new Map();
+    M.majors.filter(m => m.f === f).forEach(m => { const r = m.rules[0]; if (!r) return; [...r.core, ...r.rec, ...r.nof.flatMap(g => g.from)].forEach(c => { if (!M.fixedAt[c] && M.offer[c]) cnt.set(c, (cnt.get(c) || 0) + 1); }); });
+    return [...cnt.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  }
+  function hud() {
+    const box = $('#me'); if (!box || !ME || !M) return;
+    const cr = Core.credits(M, S), ch = G.char || { c: '', l: 0 }, C = Sprites.CLASSES[ch.c] || Sprites.CLASSES[''], jc = jointTotal();
+    box.innerHTML = `<canvas class="hud-face" width="16" height="13" aria-hidden="true"></canvas><span class="hud-t"><b>${esc(ME.me.이름)}</b><small>${esc(FIELD[ch.c] || '')} · ${esc(C.job)}</small></span>
+      <span class="hud-exp" aria-label="이수 학점 ${cr.total.got}/${cr.total.planned}"><small>EXP</small>${bar(cr.total.got, cr.total.planned)}<small>${cr.total.got}${jc ? `+${jc}` : ''}/${cr.total.planned}</small></span>`;
+    const g = box.querySelector('canvas').getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(Sprites.student(meSprite()), 0, 0, 16, 13, 0, 0, 16, 13);
+  }
+  $('#snd').onclick = () => { World.setSound(!World.sound); $('#snd').textContent = World.sound ? '소리 켬' : '소리 끔'; $('#snd').setAttribute('aria-pressed', World.sound); };
+  $('#snd').textContent = World.sound ? '소리 켬' : '소리 끔';
+
+  /* ───── 캐릭터(계열 = 직업) ───── */
+  function vChar(isNew) {
+    G.cdraft = G.cdraft && G.cdraft.keep ? G.cdraft : { c: G.char ? G.char.c : '', l: G.char ? G.char.l : 0, isNew, keep: true };
+    return `<div class="charx">
+      <div class="c-stage pxbox"><canvas id="cStage" width="64" height="72" aria-hidden="true"></canvas><div class="c-name"><b>${esc(ME.me.이름)}</b><span id="cJob"></span></div></div>
+      <section class="win c-list"><h2>${ic('users', '#ffe08a')} 계열 고르기 <small>= 내 직업</small></h2>
+        <div class="clist">${Object.keys(FIELD).map(c => `<button type="button" class="cbtn" data-cls="${esc(c)}" aria-pressed="false"><canvas width="8" height="12" aria-hidden="true"></canvas><span><b>${esc(c ? FIELD[c] : '나중에 정하기')}</b><small>${esc((Sprites.CLASSES[c] || {}).job)}</small></span></button>`).join('')}</div></section>
+      <section class="win c-info" id="cInfo"></section>
+      <section class="win c-look"><h2>${ic('mood-smile', '#ffe08a')} 모습</h2><div class="looks">${Sprites.LOOKS.map((l, i) => `<button type="button" class="lbtn" data-look="${i}" aria-pressed="false" aria-label="${esc(l.name)}"><canvas width="16" height="24" aria-hidden="true"></canvas><small>${esc(l.name)}</small></button>`).join('')}</div>
+        <div class="looks pants" role="group" aria-label="교복 바지 색">${Sprites.PANTS.map((p, i) => `<button type="button" class="lbtn pbtn" data-pants="${i}" aria-pressed="false"><i style="background:${p.c}" aria-hidden="true"></i><small>${esc(p.name)}</small></button>`).join('')}</div>
+        <p class="note">광주인성고 교복: 갈색 마이 · 흰 와이셔츠 · 곤색 조끼. 넥타이 색은 계열마다 달라요.</p></section>
+      <div class="c-go"><button class="pxbtn" type="button" id="cGo">${isNew ? '이 계열로 모험 시작 ▶' : '이대로 저장하기'}</button>
+        <p class="note">계열은 언제든 바꿀 수 있어요. 학과를 정해 주는 게 아니라, 계열에 맞는 스킬에 표시를 붙이고 옥상에서 그 계열 학과를 먼저 보여 줘요.</p></div></div>`;
+  }
+  let charRAF = 0, charPose = { until: 0 };
+  function mountChar() {
+    const d = G.cdraft, cv = $('#cStage'), HV = World.HiView(cv), g = HV.g;
+    World.fitInt(cv, Math.min(320, innerWidth - 60), Math.min(340, Math.max(150, innerHeight * (innerWidth < 640 || innerHeight < 500 ? 0.28 : 0.42))));
+    const sparks = [];
+    cancelAnimationFrame(charRAF);
+    (function loop(now) {
+      if (!cv.isConnected) return; charRAF = requestAnimationFrame(loop);
+      g.imageSmoothingEnabled = false; g.clearRect(0, 0, 64, 72);
+      // 빛기둥
+      for (let y = 0; y < 60; y++) { const w = 8 + y * 0.35, a = 0.10 + 0.05 * Math.sin(now / 300 + y / 6); g.fillStyle = `rgba(255,232,168,${a})`; g.fillRect(Math.round(32 - w), y, Math.round(w * 2), 1); }
+      // 받침대
+      g.fillStyle = '#2a2160'; g.fillRect(12, 62, 40, 6); g.fillStyle = '#4a3d86'; g.fillRect(14, 60, 36, 4); g.fillStyle = '#f0b429'; g.fillRect(14, 60, 36, 1); g.fillRect(12, 67, 40, 1);
+      const cheer = now < charPose.until, bob = !cheer && Math.floor(now / 500) % 2;
+      Sprites.draw(g, Sprites.student({ look: d.l, cls: d.c, pose: cheer ? 'cheer' : 'idle' }), 16, 12 + bob, 2);
+      if (Math.random() < 0.15) sparks.push({ x: 10 + Math.random() * 44, y: 60, t: 0 });
+      for (let i = sparks.length - 1; i >= 0; i--) { const p = sparks[i]; p.t++; p.y -= 0.6; g.fillStyle = p.t % 6 < 3 ? '#ffe08a' : '#fdf8ea'; g.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); if (p.t > 70) sparks.splice(i, 1); }
+      HV.present();
+    })(0);
+    const paint = () => {
+      document.querySelectorAll('.cbtn').forEach(b => { const on = b.dataset.cls === d.c; b.setAttribute('aria-pressed', on); const x = b.querySelector('canvas').getContext('2d'); x.clearRect(0, 0, 8, 12); x.drawImage(Sprites.mini({ look: d.l, cls: b.dataset.cls }), 0, 0); });
+      const pz = d.l >= 4 ? 4 : 0;
+      document.querySelectorAll('.lbtn[data-look]').forEach(b => { b.setAttribute('aria-pressed', +b.dataset.look === d.l % 4); const x = b.querySelector('canvas').getContext('2d'); x.clearRect(0, 0, 16, 24); x.drawImage(Sprites.student({ look: +b.dataset.look + pz, cls: d.c }), 0, 0); });
+      document.querySelectorAll('.pbtn').forEach(b => b.setAttribute('aria-pressed', +b.dataset.pants * 4 === pz));
+      $('#cJob').textContent = `${FIELD[d.c]} · ${(Sprites.CLASSES[d.c] || {}).job}`;
+      $('#cInfo').innerHTML = charInfo(d.c);
+      const rc = $('#cRadar'); if (rc) World.radar(rc, fieldProfile(d.c), myProfile());
+      Pixel.hydrate($('#cInfo'));
+    };
+    paint();
+    $('.charx').onclick = e => {
+      const cb = e.target.closest('[data-cls]'), lb = e.target.closest('[data-look]'), pb = e.target.closest('[data-pants]');
+      if (cb) { d.c = cb.dataset.cls; charPose.until = performance.now() + 900; sfx('select'); const r = cv.getBoundingClientRect(); World.burst(r.left + r.width / 2, r.top + r.height * 0.45); paint(); return; }
+      if (lb) { d.l = +lb.dataset.look + (d.l >= 4 ? 4 : 0); sfx('select'); paint(); return; }
+      if (pb) { d.l = d.l % 4 + +pb.dataset.pants * 4; sfx('select'); paint(); return; }
+      const sk = e.target.closest('[data-course]'); if (sk) { openCourse(sk.dataset.sem, sk.dataset.course); return; }
+      if (e.target.closest('#cGo')) {
+        const first = !G.char || !G.char.g;
+        G.char = { c: d.c, l: d.l, g: G.char ? G.char.g || 0 : 0 }; G.cdraft = null; markDirty(); hud(); sfx('levelup');
+        location.hash = first ? '#/gate' : '#/floor/' + (G.floor || floorOf(G.stage));
+      }
+    };
+  }
+  function fieldProfile(f) {
+    const v = Object.fromEntries(AXES.map(a => [a, 0]));
+    const list = f ? fieldCourses(f) : [];
+    list.forEach((c, i) => { v[axisOf((M.C[c] || {}).g)] += Math.max(1, 6 - i * 0.2); });
+    const mx = Math.max(1, ...Object.values(v));
+    return AXES.map(a => ({ k: a, v: f ? v[a] / mx : 0.15 }));
+  }
+  function myProfile() {
+    const v = Object.fromEntries(AXES.map(a => [a, 0]));
+    [...S.picks].forEach(k => { const c = k.slice(4); v[axisOf((M.C[c] || {}).g)] += Core.creditOf(M, k.slice(0, 3), c) || 3; });
+    const mx = Math.max(...Object.values(v)); if (!mx) return null;
+    return AXES.map(a => ({ k: a, v: v[a] / mx }));
+  }
+  function charInfo(c) {
+    const majors = M.majors.filter(m => m.f === c), top = c ? fieldCourses(c).slice(0, 6) : [];
+    const k0 = c => (M.offer[c] || [])[0];
+    return `<h2>${ic((Sprites.CLASSES[c] || Sprites.CLASSES['']).ic, '#ffe08a')} ${esc(FIELD[c])} <small>${esc((Sprites.CLASSES[c] || {}).job)}</small></h2>
+      <p>${esc(FIELD_DESC[c])}</p>
+      <div class="c-radar"><canvas id="cRadar" width="64" height="64" aria-label="능력치 그림"></canvas>
+        <ul class="axes">${AXES.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>
+      <p class="note"><span class="lg1">■</span> 이 계열 학과들이 많이 권하는 교과 ${myProfile() ? '<span class="lg2">□</span> 지금 내가 익힌 스킬' : ''}</p>
+      ${c ? `<h3>이 계열 학과 ${majors.length}개</h3><p class="note">${majors.slice(0, 8).map(m => esc(m.n)).join(' · ')}${majors.length > 8 ? ' …' : ''}</p>
+      <h3>계열 추천 스킬</h3><div class="chips">${top.map(x => k0(x) ? `<button type="button" class="chip" data-course="${esc(x)}" data-sem="${k0(x).sem}">${esc(x)}</button>` : '').join('')}</div>` : ''}`;
+  }
+
+  /* ───── 정문: 교장선생님께 인사하고 들어가기 ───── */
+  function vGate() {
+    return `<section class="cut"><div class="cut-stage pxbox" id="cutStage"><button class="skip" type="button" id="cutSkip">건너뛰기 ▶▶</button></div>
+      <div class="cut-dlg pxbox"><span class="who pxbox" id="cutWho">교장선생님</span><p id="cutSay" aria-live="polite"></p><div class="choices" id="cutCh"></div></div>
+      </section>`;
+  }
+  let CUT = 0;
+  async function runGate() {
+    const gen = ++CUT, alive = () => gen === CUT && location.hash === '#/gate';
+    const sc = World.Scene($('#cutStage'), World.gateBG);
+    sc.fit(Math.min($('.cut').clientWidth - 16, 960), Math.max(180, innerHeight * 0.5));
+    const me = sc.add({ kind: 'student', me: meSprite(), x: -18, y: 70, dir: 'side' });
+    const pr = sc.add({ kind: 'principal', x: 92, y: 68, pose: 'idle' });
+    const sayEl2 = $('#cutSay'), who = $('#cutWho'), ch = $('#cutCh');
+    const say = (w, t) => new Promise(res => {
+      who.textContent = w; sayEl2.textContent = ''; let i = 0; const ln = [...t];
+      const done = () => { clearInterval(iv); sayEl2.textContent = t; $('.cut-dlg').onclick = null; res(); };
+      const iv = setInterval(() => { if (!alive()) { clearInterval(iv); return; } sayEl2.textContent += ln[i++] || ''; if (i >= ln.length) done(); }, RM ? 1 : 32);
+      $('.cut-dlg').onclick = done;
+    });
+    const ask = opts => new Promise(res => { ch.innerHTML = opts.map((o, i) => `<button type="button" class="pxbtn ${i ? 'alt' : ''}" data-i="${i}">${esc(o)}</button>`).join(''); ch.onclick = e => { const b = e.target.closest('[data-i]'); if (b) { e.stopPropagation(); ch.innerHTML = ''; res(+b.dataset.i); } }; const f = ch.querySelector('button'); if (f) f.focus({ preventScroll: true }); });
+    const finish = () => { if (gen !== CUT) return; CUT++; G.char = Object.assign({}, G.char || { c: '', l: 0 }, { g: 1 }); markDirty(); G.move = { from: 0 }; G.at = null; location.hash = '#/floor/2'; };
+    $('#cutSkip').onclick = finish;
+    const nm = ME.me.이름, c = G.char ? G.char.c : '', job = (Sprites.CLASSES[c] || Sprites.CLASSES['']).job;
+    await sc.walk(me, 56, 70, 1700, 'side'); if (!alive()) return;
+    pr.pose = 'wave';
+    await say('교장선생님', '어서 와요! 광주인성고에 온 걸 환영해요.'); if (!alive()) return;
+    await ask(['꾸벅, 인사하기']); if (!alive()) return;
+    me.dir = 'front'; me.pose = 'bow'; sfx('bow'); sc.sparkle(64, 70, 12);
+    await say(nm, '안녕하세요!'); await World.sleep(500); if (!alive()) return;
+    me.pose = 'idle'; pr.pose = 'bow'; await World.sleep(650); pr.pose = 'idle';
+    await say('교장선생님', c ? `${nm} 학생, ${FIELD[c]} ${job}의 길을 꿈꾸는군요! 2층부터 한 층씩 올라가며 스킬을 익히고, 옥상에서 만나요.` : `${nm} 학생, 아직 계열을 안 정했군요. 괜찮아요. 2층부터 한 층씩 올라가다 보면 길이 보일 거예요. 옥상에서 만나요!`); if (!alive()) return;
+    await ask(['학교로 들어가기 ▶']); if (!alive()) return;
+    pr.pose = 'wave'; me.dir = 'back';
+    // 왼쪽 뾰족 아치(중앙 현관)로 들어가기
+    await sc.walk(me, 50, 52, 1300, 'back'); if (!alive()) return;
+    let fade = setInterval(() => { me.alpha = Math.max(0, (me.alpha == null ? 1 : me.alpha) - 0.06); }, 50);
+    await sc.walk(me, 50, 40, 700, 'back'); clearInterval(fade); sfx('door'); if (!alive()) return;
+    // 현관 안(로비) → 왼쪽 안쪽 계단으로
+    sc.setBG(World.lobbyBG); pr.hidden = true; Object.assign(me, { x: 72, y: 74, alpha: 1, dir: 'back', pose: 'idle' });
+    say('안내', '중앙 현관이에요. 안쪽 계단으로 올라가면 2층, 1학년 교실이 나와요.');
+    await World.sleep(400); await sc.walk(me, 38, 38, 1900, 'back'); if (!alive()) return;
+    fade = setInterval(() => { me.alpha = Math.max(0, (me.alpha == null ? 1 : me.alpha) - 0.06); }, 50);
+    await sc.walk(me, 38, 30, 700, 'back'); clearInterval(fade); sfx('step');
+    finish();
+  }
+
+  /* ───── 학교 지도(본관) ───── */
+  function floorEmpty(g) { const cr = Core.credits(M, S); return Core.SEMS.filter(k => +k[0] === g && Core.isOpen(S, k)).reduce((a, k) => a + (cr.sems[k].empty || 0), 0); }
+  function floorBadge(n) {
+    if (n === 6) { const e = Core.ending(M, S); return `열린 길 ${e.open.length}갈래`; }
+    if (n === 1) return '나가기';
+    if (n === 5) return '';
+    const g = n - 1, ks = Core.SEMS.filter(k => +k[0] === g);
+    if (g === 1 || ks.every(k => !Core.isOpen(S, k))) return '<span class="ok">✔ 익힘</span>';
+    const e = floorEmpty(g); return e ? `빈 칸 ${e}` : '<span class="ok">★ 완료</span>';
+  }
+  function vSchool() {
+    const cur = G.floor || floorOf(G.stage);
+    return `<div class="hint-row"></div>
+      <div class="school">
+        <section class="win bld-win"><h2>${ic('school', '#ffe08a')} 광주인성고 본관 <small>층을 누르면 계단으로 가요</small></h2><div class="bld" id="bld"></div></section>
+        <section class="win dir"><h2>${ic('list-check', '#ffe08a')} 층별 안내</h2>
+          <ol class="dirlist">${[6, 5, 4, 3, 2, 1].map(n => `<li><button type="button" class="dirbtn ${cur === n ? 'cur' : ''}" data-go="${n}"><span class="fl">${n === 6 ? '옥상' : n + '층'}</span><span class="ft">${FLOOR_T[n]}</span><span class="fs">${floorBadge(n)}</span></button></li>`).join('')}</ol>
+          <p class="note">${cur === 6 ? '지금 옥상에 있어요.' : `지금 ${cur}층에 있어요.`} 위층에 먼저 가 봐도 되고, 언제든 내려올 수 있어요.</p></section>
+      </div>`;
+  }
+  let BLD = null;
+  function mountSchool() {
+    const holder = $('#bld'); BLD = World.Building(holder);
+    BLD.fit(holder.clientWidth, Math.max(240, innerHeight - 260));
+    BLD.set({ me: meSprite() }); const cur = G.floor || floorOf(G.stage); BLD.place(cur === 6 ? 5 : cur); BLD.focus(0);
+    [2, 3, 4].forEach(n => { const b = floorBadge(n); if (/완료|익힘/.test(b)) BLD.mark(n, '#f0b429'); else if (/빈 칸/.test(b)) BLD.mark(n, '#e0505a'); });
+    BLD.cv.onclick = e => { const r = BLD.cv.getBoundingClientRect(), y = (e.clientY - r.top) / r.height * BLD.size.h; const n = y < 20 ? 6 : Math.max(1, Math.min(5, Math.floor((100 - y) / 16) + 1)); goFloor(n, cur); };
+  }
+  async function goFloor(to, from) {
+    if (G.walking) return;
+    if (to === 1) return confirmExit();
+    from = from || G.floor || floorOf(G.stage);
+    if (BLD && BLD.cv.isConnected && $('#bld') && to !== from) { G.walking = true; try { BLD.focus(to); await BLD.climb(from === 6 ? 5 : from, to === 6 ? 5 : to); } finally { G.walking = false; } G.move = null; }
+    else G.move = to !== from ? { from } : null;
+    G.at = null; G.floor = to;
+    location.hash = to === 6 ? '#/roof' : '#/floor/' + to;
+  }
+  function confirmExit() {
+    sheet(`<h2>${ic('arrow-left', '#24407a')} 1층 · 중앙 현관</h2><p>학교 밖으로 나갈까요? 익힌 스킬은 저장하고 나가요. 다음에 들어오면 이어서 할 수 있어요.</p>
+      <div class="acts"><button class="pxbtn" type="button" data-ok>나가기</button><button class="pxbtn plain" type="button" data-no>머무르기</button></div>`);
+    $('#sheetBody').onclick = e => { if (e.target.closest('[data-no]')) return closeSheet(); if (e.target.closest('[data-ok]')) { closeSheet(); $('#logout').click(); } };
+  }
+
+  /* ───── 층(배치도) ───── */
+  const HOME = { 1: '한별', 2: '가온누리', 3: '아람' };
+  function floorRoles(n) {
+    const R = {}, g = n - 1;
+    R.__stair = { kind: 'stairs', label: '가운데 계단', sub: n === 5 ? '▲옥상 ▼4층' : `▲${n + 1}층 ▼${n - 1}층` };
+    if (n === 2) {
+      const by = new Map(), add = (key, c, k) => { if (!by.has(key)) by.set(key, []); if (!by.get(key).some(x => x.c === c)) by.get(key).push({ c, k }); };
+      ['1-1', '1-2'].forEach(k => {
+        const sc = Core.semCourses(M, S, k); [...sc.fixed, ...sc.chosen].forEach(c => add(axisOf((M.C[c] || {}).g), c, k));
+        (M.st[k] ? M.st[k].blocks : []).forEach(b => b.items.forEach(c => add('1학년 선택', c, k)));
+      });
+      const ROOM = { 국어: '국어교실 2', 수학: '수학교실 2', 영어: '외국어교실 2', 사회: '1-1', 과학: '1-2', '예체능·교양': '1-3', '1학년 선택': '1-4' };
+      let no = 0;
+      [...AXES, '1학년 선택'].forEach(a => { if (!by.has(a)) return; R[ROOM[a]] = { kind: 'info', ax: a, list: by.get(a), no: ++no, label: ROOM[a].includes('교실') ? ROOM[a].replace(' 2', '') : `${ROOM[a]} 교실`, sub: a, badge: '✔', state: 'done' }; });
+    }
+    if (n === 3 || n === 4) {
+      let no = 0;
+      Core.SEMS.filter(k => +k[0] === g).forEach((k, si) => {
+        const s = M.st[k]; if (!s) return;
+        const rooms = (si === 0 ? [1, 2, 3, 4, 9] : [5, 6, 7, 8, 9]).map(x => `${g}-${x}`);
+        if (!Core.isOpen(S, k)) { R[rooms[0]] = { kind: 'record', k, label: `${rooms[0]} 교실`, sub: `${s.name} · 들은 과목`, badge: '잠금', state: 'lock' }; return; }   // 변경 회차: 이미 들은 학기는 잠금(볼 수만 있음)
+        if (!s.blocks.length) { R[rooms[0]] = { kind: 'record', k, label: `${rooms[0]} 교실`, sub: `${s.name} · 지정 과목`, badge: '지정', state: 'done' }; return; }
+        s.blocks.forEach((b, bi) => {
+          const room = rooms[bi]; if (!room || R[room]) return;
+          const on = Core.picksOfBlock(S, b).length, full = on >= b.pick;
+          const wt = !full && semWait(k);
+          R[room] = { kind: 'skill', k, b: b.id, no: ++no, label: `${room} 교실`, sub: `${k[0]}-${k[2]} 블록 ${esc(b.id)}`, badge: full ? '★' : wt ? '잠김' : `${on}/${b.pick}`, state: full ? 'done' : wt ? 'wait' : on ? 'part' : 'new' };
+        });
+      });
+      const js = Core.SEMS.filter(k => +k[0] === g && Core.isOpen(S, k)), jn = js.reduce((a, k) => a + jointOf(k).length, 0);
+      if (js.length) R[`소강의실 ${n}`] = { kind: 'joint', sems: js, label: '공동 교육과정', sub: `소강의실 ${n}`, badge: jn ? `${jn}과목` : '' };
+      R[n === 3 ? '진로교실' : '진학 상담실'] = { kind: 'link', href: '#/goal', label: n === 3 ? '진로교실' : '진학 상담실', sub: '전직 안내 · 노선도' };
+    }
+    if (n >= 2 && n <= 4) R[`${g}학년 홈베이스(${HOME[g]})`] = { kind: 'save', g, label: `${g}학년 홈베이스`, sub: '쉼터 · 학점 점검' };
+    if (n === 5) {
+      R['도서실'] = { kind: 'link', href: '#/credits', label: '도서실', sub: '모험 기록 · 학점표' };
+      R['다목적교실'] = { kind: 'link', href: '#/goal', label: '다목적교실', sub: '전직 준비 · 노선도' };
+    }
+    return R;
+  }
+  function vFloor(n) {
+    G.floor = n; G.roles = floorRoles(n);
+    const g = n - 1, cr = Core.credits(M, S), ks = Core.SEMS.filter(k => +k[0] === g);
+    const tip = n === 2 ? '1학년 과목은 학교가 정한 기본 스킬이라 이미 익혔어요. 교실을 눌러 교과 설명을 보세요.'
+      : n === 5 ? '특별실 층이에요. 도서실에서 모험 기록(학점표)을 보고, 계단으로 옥상에 올라가 전직할 학과를 확인해요.'
+      : `번호가 붙은 교실이 스킬 수련장이에요. 교실마다 정해진 칸만큼 스킬을 익혀요. 학기 순서대로: 앞 학기 교실을 다 채우면 다음 학기 교실이 열려요. ${ks.filter(k => Core.isOpen(S, k)).length ? '' : '(이 층 학기는 이미 들은 기록이에요)'}`;
+    const sums = ks.length && n <= 4 ? `<div class="fsum">${ks.map(k => { const c = cr.sems[k]; const j = jointOf(k).reduce((a, x) => a + (+x.cr || 0), 0); return `<span><b>${Core.semName(k)}</b> ${c.got}/${c.planned}학점 ${bar(c.got, c.planned)}${c.empty ? ` 빈 칸 ${c.empty}` : ''}${j ? ` · 공동 +${j}` : ''}</span>`; }).join('')}</div>` : '';
+    return `<div class="fhead"><div class="bstrip pxbox" id="bstrip"></div>
+        <div class="fhead-t"><h2>${n}층 <small>${esc(FLOOR_T[n])}</small></h2><p>${esc(tip)}</p>${sums}
+        ${G.readonly ? '<div class="box info">지금은 고르는 기간이 아니라 둘러보기만 할 수 있어요.</div>' : ''}</div></div>
+      <section class="win fwin"><h2>${ic('map-2', '#ffe08a')} ${n}층 배치도 <small>빛나는 곳을 눌러요</small></h2>
+        <div class="fscroll">${World.floorHTML(n, G.roles)}</div>
+        <p class="legend"><span><i class="lg lg-skill"></i>스킬 교실</span><span><i class="lg lg-info"></i>교과 설명·익힘</span><span><i class="lg lg-joint"></i>공동 교육과정</span><span><i class="lg lg-save"></i>쉼터</span><span><i class="lg lg-link"></i>안내</span><span><i class="lg lg-stairs"></i>계단</span></p>
+        <p class="src">배치도: 2026학년도 교실 및 특별실 배치도(교육과정운영계획서)</p></section>`;
+  }
+  let FB = null;
+  async function mountFloor(n) {
+    const strip = $('#bstrip'), plan = $('.fplan');
+    FB = World.Building(strip); const s = FB.fit(strip.clientWidth, 9999), H = strip.clientHeight;
+    FB.cv.style.left = Math.max(0, Math.round((strip.clientWidth - FB.size.w * s) / 2)) + 'px';
+    FB.set({ me: meSprite() });
+    const pan = (k, ms) => { const r = FB.floorRect(k), y = Math.min(0, Math.max(H - FB.size.h * s, H / 2 - (r.y + r.h / 2) * s)); FB.cv.style.transition = ms ? `transform ${ms}ms linear` : ''; FB.cv.style.transform = `translateY(${Math.round(y)}px)`; };
+    G.walker = World.Walker(plan, meSprite());
+    const at = G.at && plan.querySelector(`[data-room="${CSS.escape(G.at)}"]`);
+    if (at) G.walker.placeAt(at); else G.walker.home();
+    const mv = G.move; G.move = null;
+    if (mv && !RM) {
+      const from = mv.from;
+      if (from === 0) { FB.place(1, 30); pan(1, 0); FB.focus(0); G.walking = true; await FB.enterFrom(30); if (n > 1) { pan(n, 520 * (n - 1)); await FB.climb(1, n); } G.walking = false; }
+      else { FB.place(from === 6 ? 5 : from); pan(from, 0); FB.focus(0); G.walking = true; pan(n, 520 * Math.abs(n - from)); await FB.climb(from === 6 ? 5 : from, n); G.walking = false; }
+      if (!strip.isConnected) return;
+      FB.focus(n); World.banner(`${n}층`, FLOOR_T[n]); sfx('levelup');
+    } else { FB.place(n); pan(n, 0); FB.focus(n); }
+    // 1학년 층에 처음 오면 안내
+    if (mv && n === 2 && !G.char.seen2) { G.char.seen2 = 1; setTimeout(() => toast('교실을 눌러 교과 설명을 보고, 가운데 계단으로 3층에 올라가요', 4200), 900); }
+  }
+  async function handleRoom(btn) {
+    const r = G.roles && G.roles[btn.dataset.room]; if (!r || G.walking) return;
+    G.walking = true; sfx('step');
+    try { await G.walker.walkTo(btn); } finally { G.walking = false; }
+    G.at = btn.dataset.room;
+    if (r.kind === 'skill') { G.stage = r.k; openBlock(r.k, r.b, r.label); }
+    else if (r.kind === 'info') openSubject(r);
+    else if (r.kind === 'joint') openJoint(r.sems, r.sub);
+    else if (r.kind === 'save') openHome(r.g, r.label);
+    else if (r.kind === 'stairs') openStairs(G.floor);
+    else if (r.kind === 'record') openRecord(r.k, r.label);
+    else if (r.href) { G.ret = { floor: G.floor, at: G.at, label: r.label }; location.hash = r.href; }
+  }
+  $('#view').addEventListener('click', e => {
+    const room = e.target.closest('.fp-room.on'); if (room) { handleRoom(room); return; }
+    const go = e.target.closest('[data-go]'); if (go && !go.closest('#sheet')) { goFloor(+go.dataset.go, G.floor); }
+  });
+
+  // 스킬 교실: 블록 하나
+  function skillSlot(k, b, c, goal, fset) {
+    const on = S.picks.has(`${k}|${c}`), cp = on ? { ok: true } : pickCheck(k, c), x = M.C[c] || {};
+    let cls = on ? 'on' : '', why = '';
+    if (!on && !cp.ok) {
+      if (cp.why === 'pre') { cls = 'lock'; why = `${cp.need.map(esc).join('·')} 먼저`; }
+      else if (cp.why === 'dup') { cls = 'lock'; why = `${Core.semName(cp.at)}에 ${S.picks.has(`${cp.at}|${c}`) ? '익힘' : '들음'}`; }
+      else if (cp.why === 'full') cls = 'dim';
+      else if (cp.why === 'order') { cls = 'lock'; why = `${Core.semName(cp.wait.k)} 먼저`; }
+    }
+    const tier = /진로/.test(x.t) ? '★★' : /융합/.test(x.t) ? '◆' : '★';
+    return `<button type="button" class="sk ${cls} ax-${AXES.indexOf(axisOf(x.g))}" data-course="${esc(c)}" data-sem="${k}" aria-pressed="${on}">
+      <span class="fr">${ic(x.ic || 'book', on ? '#1a1230' : '#fdf8ea', 'x2')}${cls === 'lock' ? `<i class="lk">${ic('lock', '#fdf8ea', 'sm')}</i>` : ''}${on ? '<i class="ck">✔</i>' : ''}</span>
+      <span class="nm">${esc(c)}</span><small>${why || `${esc(x.g)} · ${tier} ${esc(x.t)}`}</small>
+      ${goal ? '<i class="tg goal">목표</i>' : fset.has(c) ? '<i class="tg fld">계열</i>' : ''}</button>`;
+  }
+  function openBlock(k, bid, roomLabel) {
+    const s = M.st[k], b = s && s.blocks.find(x => x.id === bid); if (!b) return;
+    const on = Core.picksOfBlock(S, b), tgt = G.target && M.byId[G.target], tf = tgt ? Core.fit(M, S, tgt, G.ri) : null;
+    const goalSet = new Set(tf ? tf.core.concat(tf.rec).map(x => x.c).concat(tf.nof.flatMap(gg => gg.from)) : []);
+    const fset = new Set(G.char && G.char.c ? fieldCourses(G.char.c) : []);
+    G.back = { k, bid, roomLabel };
+    const w = semWait(k);
+    sheet(`<h2>${ic('sword', '#24407a', 'x2')} ${esc(roomLabel || '')} <small>${esc(s.name)} 블록 ${esc(b.id)}</small></h2>
+      ${w && !G.readonly ? `<div class="box warn">${ic('lock', '#5c2a0c')} 아직 잠긴 교실이에요. ${waitMsg(w)} 스킬 설명은 지금도 볼 수 있어요.</div>` : ''}
+      <p class="rule">${b.items.length}개 스킬 중 <b>${b.pick}개</b> 익히기 · 스킬마다 ${b.cr}학점 <span class="slots dk" aria-label="${on.length}/${b.pick}칸">${Array.from({ length: b.pick }, (_, j) => `<i class="${j < on.length ? 'f' : ''}"></i>`).join('')}</span></p>
+      <div class="skills">${b.items.map(c => skillSlot(k, b, c, goalSet.has(c), fset)).join('')}</div>
+      <p class="note">스킬을 누르면 설명 두루마리가 펼쳐져요. ★ 일반 · ★★ 진로 · ◆ 융합 선택${fset.size ? ' · ‘계열’ = 내 계열 학과들이 권하는 스킬' : ''}${tgt ? ' · ‘목표’ = 목표 학과에 필요한 스킬' : ''}</p>
+      ${G.readonly ? '<div class="box info">지금은 둘러보기만 할 수 있어요.</div>' : ''}`, () => { G.back = null; }, 'wide');
+    $('#sheetBody').onclick = e => { const t = e.target.closest('.sk'); if (t) openCourse(k, t.dataset.course, true); };
+  }
+  function openRecord(k, label) {
+    const sc = Core.semCourses(M, S, k);
+    sheet(`<h2>${ic('lock', '#24407a', 'x2')} ${esc(label)} <small>${esc(Core.semName(k))}</small></h2>
+      <p>${sc.record ? '실제로 들은 과목이라 바꿀 수 없어요.' : '이 학기는 학교 지정 과목만 들어요.'}</p>
+      <div class="fixedrow light">${[...sc.fixed, ...sc.chosen].map(c => fxChip(k, c)).join('')}</div>`);
+    $('#sheetBody').onclick = e => { const t = e.target.closest('.fx'); if (t) openCourse(t.dataset.sem, t.dataset.course); };
+  }
+  // 2층: 교과 설명(1학년 기본 스킬)
+  function openSubject(r) {
+    const sel = r.ax === '1학년 선택';
+    sheet(`<h2>${ic('book', '#24407a', 'x2')} ${esc(r.label)} <small>${esc(r.ax)}${sel ? '' : ' 교과'}</small></h2>
+      <p>${esc(sel ? '1학년 때 고르는 교양·예술 선택이에요. 무엇을 골랐든 학점은 들은 것으로 셈해요.' : AX_DESC[r.ax] || '')}</p>
+      <h3>1학년 기본 스킬(학교 지정, 자동으로 익힘)</h3>
+      <div class="fixedrow light">${r.list.map(x => fxChip(x.k, x.c)).join('')}</div>
+      <p class="note">과목을 누르면 설명 두루마리를 볼 수 있어요. 2학년부터는 3층에서 스킬을 직접 골라요.</p>`);
+    $('#sheetBody').onclick = e => { const t = e.target.closest('.fx'); if (t) openCourse(t.dataset.sem, t.dataset.course); };
+  }
+  // 홈베이스: 쉼터(학점 점검 · 저장 · 처음으로)
+  function openHome(g, label) {
+    const cr = Core.credits(M, S), ks = Core.SEMS.filter(k => +k[0] === g), j = ks.reduce((a, k) => a + jointOf(k).reduce((b, x) => b + (+x.cr || 0), 0), 0);
+    sheet(`<h2>${ic('device-floppy', '#24407a', 'x2')} ${esc(label)} <small>쉼터</small></h2>
+      <p>잠깐 쉬어 가요. 여기까지 익힌 스킬을 점검해요.</p>
+      <table class="ctable light"><tbody>${ks.map(k => { const c = cr.sems[k]; return `<tr><td>${c.name}</td><td class="n">${c.got} / ${c.planned}</td><td>${bar(c.got, c.planned)}</td><td>${c.empty ? `빈 칸 ${c.empty}` : '✔'}</td></tr>`; }).join('')}
+        ${j ? `<tr><td>공동 교육과정</td><td class="n">+${j}</td><td></td><td></td></tr>` : ''}
+        <tr class="sum"><td>3년 합계</td><td class="n">${cr.total.got} / ${cr.total.planned}</td><td>${bar(cr.total.got, cr.total.planned)}</td><td></td></tr></tbody></table>
+      ${basicBox(cr)}
+      <div class="acts">${G.readonly ? '' : '<button class="pxbtn" type="button" data-save>지금 저장하기</button>'}<a class="pxbtn plain" href="#/credits">모험 기록 전체</a>${G.readonly ? '' : '<button class="pxbtn plain" type="button" data-act="restart">처음으로 ↺</button>'}</div>
+      <p class="note" id="homeSave">${esc($('#saveState').textContent)}</p>`);
+    $('#sheetBody').onclick = async e => {
+      if (e.target.closest('[data-save]')) { G.dirty = true; await saveNow(); $('#homeSave').textContent = $('#saveState').textContent; sfx('levelup'); return; }
+      if (e.target.closest('[data-act="restart"]')) { closeSheet(); confirmRestart(); return; }
+      if (e.target.closest('a')) closeSheet();
+    };
+  }
+  // 계단: 오르기·내리기
+  function openStairs(n) {
+    const up = n === 5 ? { to: 6, t: '옥상으로 올라가기 · 전직' } : { to: n + 1, t: `${n + 1}층으로 올라가기 · ${FLOOR_T[n + 1]}` };
+    const down = n === 2 ? { to: 1, t: '1층으로 내려가기 · 학교 밖으로' } : { to: n - 1, t: `${n - 1}층으로 내려가기` };
+    const empty = n >= 3 && n <= 4 ? floorEmpty(n - 1) : 0;
+    sheet(`<h2>${ic('route', '#24407a', 'x2')} 가운데 계단 <small>${n}층</small></h2>
+      <p>계단 앞에서 잠시 숨을 고른다… 어디로 갈까?</p>
+      ${empty ? `<div class="box warn">이 층에 빈 칸이 ${empty}개 남았어요. 올라갔다가 언제든 다시 내려와도 돼요.</div>` : ''}
+      <div class="acts col"><button class="pxbtn" type="button" data-go="${up.to}">▲ ${esc(up.t)}</button><button class="pxbtn plain" type="button" data-go="${down.to}">▼ ${esc(down.t)}</button><button class="pxbtn plain" type="button" data-no>계단에서 내려와 머무르기</button></div>`);
+    $('#sheetBody').onclick = e => { if (e.target.closest('[data-no]')) return closeSheet(); const b = e.target.closest('[data-go]'); if (b) { closeSheet(); sfx('step'); goFloor(+b.dataset.go, n); } };
+  }
+  // 공동 교육과정: 과목·학점 직접 적기(교육청 편성표를 올리면 고르게 바꿀 예정)
+  function openJoint(sems, where) {
+    const ro = G.readonly;
+    const row = (k, x, i) => `<div class="jrow" data-k="${k}"><input class="txt" type="text" maxlength="30" placeholder="과목 이름" value="${esc(x.n || '')}" aria-label="${Core.semName(k)} 공동 교육과정 과목 ${i + 1}" ${ro ? 'disabled' : ''}>
+      <select class="txt" aria-label="학점" ${ro ? 'disabled' : ''}>${[1, 2, 3, 4, 5, 6].map(v => `<option ${+x.cr === v || (!x.cr && v === 3) ? 'selected' : ''}>${v}</option>`).join('')}</select><span>학점</span>
+      ${ro ? '' : '<button class="pxbtn plain sm" type="button" data-del aria-label="지우기">✕</button>'}</div>`;
+    const body = () => sems.map(k => `<div class="jsem" data-k="${k}"><h3>${Core.semName(k)}</h3>${jointOf(k).map((x, i) => row(k, x, i)).join('') || '<p class="note jnone">아직 없어요.</p>'}
+      ${ro ? '' : `<button class="pxbtn plain sm" type="button" data-add="${k}">+ 과목 추가</button>`}</div>`).join('');
+    sheet(`<h2>${ic('users', '#24407a', 'x2')} 공동 교육과정 <small>${esc(where || '')}</small></h2>
+      <p>우리 학교에 없는 과목을 다른 학교나 온라인에서 함께 듣는 수업이에요. 다 들으면 <b>이수 학점으로 인정</b>되고 학교생활기록부에도 기록돼요.</p>
+      <p class="note">교육청 공동 교육과정 편성표가 오면 여기서 과목을 고를 수 있게 바뀔 거예요. 지금은 듣고 싶은 과목과 학점을 직접 적어 두세요. 실제 수강 신청은 담임 선생님 안내를 따라요.</p>
+      <div id="jbody">${body()}</div>
+      ${ro ? '' : '<div class="acts"><button class="pxbtn" type="button" data-ok>적어 두기</button><button class="pxbtn plain" type="button" data-no>닫기</button></div>'}`);
+    const read = () => { const o = Object.assign({}, G.joint || {}); sems.forEach(k => { o[k] = [...document.querySelectorAll(`.jsem[data-k="${k}"] .jrow`)].map(r => ({ n: r.querySelector('input').value.trim().slice(0, 30), cr: +r.querySelector('select').value || 0 })).filter(x => x.n); if (!o[k].length) delete o[k]; }); return o; };
+    $('#sheetBody').onclick = e => {
+      const add = e.target.closest('[data-add]');
+      if (add) { const k = add.dataset.add, box = add.parentElement, n = box.querySelectorAll('.jrow').length; if (n >= 3) { toast('한 학기에 세 과목까지 적을 수 있어요'); return; } const nn = box.querySelector('.jnone'); if (nn) nn.remove(); add.insertAdjacentHTML('beforebegin', row(k, {}, n)); add.previousElementSibling.querySelector('input').focus(); return; }
+      const del = e.target.closest('[data-del]'); if (del) { del.closest('.jrow').remove(); return; }
+      if (e.target.closest('[data-no]')) return closeSheet();
+      if (e.target.closest('[data-ok]')) { G.joint = Core.cleanJoint(read()); markDirty(); closeSheet(); const t = sems.reduce((a, k) => a + jointOf(k).reduce((b, x) => b + x.cr, 0), 0); toast(t ? `공동 교육과정 ${t}학점을 적어 두었어요` : '공동 교육과정을 비웠어요'); sfx('select'); route(true); }
+    };
+  }
+
+  /* ───── 옥상: 전직 ───── */
+  function jobCard(m, miss, need) {
+    return `<button type="button" class="job ${G.target === m.id ? 'me' : ''} ${miss ? 'near' : ''}" data-major="${esc(m.id)}">${ic(m.ic, '#1a1230', 'x2')}<b>${esc(m.n)}</b><small>${miss ? `+ ${need.map(esc).join(', ')}` : G.target === m.id ? '★ 전직 목표' : esc(FIELD[m.f] || m.f)}</small></button>`;
+  }
+  function vRoof() {
+    G.floor = 6;
+    const e = Core.ending(M, S), my = G.char && G.char.c;
+    const groups = e.fields.slice().sort((a, b) => (b.f === my) - (a.f === my));
+    return `<section class="roof"><div class="roof-stage pxbox" id="roofStage"></div>
+      <div class="cut-dlg pxbox roof-dlg" id="roofDlg" role="button" tabindex="0" aria-label="다음 말 보기"><span class="who pxbox" id="roofWho">교장선생님</span><p id="roofSay" aria-live="polite"></p><i class="nx" id="roofNx" hidden>▼</i></div>
+      <section class="win jobs-win"><h2>${ic('trophy', '#ffe08a')} 전직할 수 있는 학과 <small class="roof-n">${e.open.length ? `열린 길 ${e.open.length}갈래!` : '아직 열린 길이 없어요'}</small></h2>
+        <p class="note">같은 스킬로 여러 학과에 갈 수 있어요. 하나로 정해진 게 아니에요. 학과를 누르면 두루마리가 펼쳐지고, 마음에 드는 학과를 전직 목표로 정할 수 있어요.</p>
+        ${groups.map(gr => `<div class="jgrp"><span class="tag f-${esc(gr.f)}">${esc(FIELD[gr.f] || gr.f)}${gr.f === my ? ' ★ 내 계열' : ''}</span><div class="jobs">${gr.list.map(x => jobCard(x.m)).join('')}</div></div>`).join('') || '<p>스킬을 더 익히면 열리는 학과가 나타나요.</p>'}
+        <h3>한두 스킬만 더 익히면 열리는 길</h3><div class="jobs">${e.near.slice(0, 10).map(x => jobCard(x.m, x.f.missing, x.need)).join('') || '<p class="note">없음</p>'}</div>
+        <div class="acts"><a class="pxbtn" href="#/ending">${ic('trophy', '#1a1230')} 결과 내기(제출) ▶</a><button class="pxbtn plain" type="button" data-go="5">▼ 5층으로 내려가기</button></div>
+        <p class="src">권장과목은 지원 자격이 아니라 평가 참고예요. 어느 길로 갈지는 내가 정해요.</p></section></section>`;
+  }
+  function mountRoof() {
+    const st = $('#roofStage'), sc = World.Scene(st, World.roofBG);
+    sc.fit(Math.min($('.roof').clientWidth - 16, 960), Math.max(200, innerHeight * 0.45));
+    const e = Core.ending(M, S), mv = G.move; G.move = null;
+    const me = sc.add({ kind: 'student', me: meSprite(), x: mv && !RM ? 8 : 72, y: 62, dir: 'side' });
+    const pr = sc.add({ kind: 'principal', x: 26, y: 60, pose: 'idle' });
+    const hat = sc.add({ kind: 'hat', mini: true, x: 42, y: 45, face: 'idle' });   // 작은 모자가 교장선생님 어깨 옆에 둥둥
+    const cheer = async () => { me.dir = 'front'; me.pose = e.open.length ? 'cheer' : 'idle'; if (e.open.length) { sc.sparkle(80, 66, 30); sfx('levelup'); World.banner(`열린 길 ${e.open.length}갈래!`, '옥상 · 전직의 장소'); } };
+    const nm = ME.me.이름, n = e.open.length, my = G.char && G.char.c, myOpen = my && e.fields.some(x => x.f === my);
+    const talk = [
+      ['교장선생님', `${nm} 학생, 옥상까지 올라왔군요! 여기가 전직의 장소예요.`, () => { pr.pose = 'wave'; }],
+      ['길잡이 모자', n ? `흠, 익힌 스킬로 갈 수 있는 학과가 ${n}갈래나 되는구나.${myOpen ? ` ${FIELD[my]} 학과를 맨 앞에 두었다.` : ''} 아래 카드를 하나씩 펼쳐 보거라.`
+        : `흠… 아직 열린 길이 없구나. 실망하긴 이르다. 한두 스킬만 더 익히면 열리는 학과부터 살펴보거라.`, () => { pr.pose = 'idle'; hat.face = n ? 'announce' : 'think'; }],
+      ['교장선생님', `어느 길로 갈지는 ${nm} 학생이 정하는 거예요. 마음에 드는 학과를 눌러 전직 목표로 정해 보세요.`, () => { hat.face = 'idle'; pr.pose = 'wave'; }],
+      ['길잡이 모자', `다 둘러봤으면 '결과 내기'를 누르거라. 투덜거려도 끝까지 봐 주마.`, () => { pr.pose = 'idle'; hat.face = 'happy'; }],
+    ];
+    (mv && !RM ? sc.walk(me, 72, 62, 1300, 'side') : Promise.resolve()).then(cheer).then(() => roofTalk(sc, [me, pr, hat], talk));
+    // 학과 카드가 캐릭터에서 날아 나옴
+    const r0 = st.getBoundingClientRect(), ox = r0.left + r0.width / 2, oy = r0.top + r0.height * 0.7;
+    document.querySelectorAll('.roof .job').forEach((j, i) => { const r = j.getBoundingClientRect(); j.style.setProperty('--fx', Math.round(ox - r.left - r.width / 2) + 'px'); j.style.setProperty('--fy', Math.round(oy - r.top - r.height / 2) + 'px'); j.style.animationDelay = (RM ? 0 : 300 + i * 70) + 'ms'; j.classList.add('fly'); });
+  }
+
+  // 옥상 대화: 한 글자씩 → 누르면 바로 다 보이고, 한 번 더 누르거나 잠시 뒤 다음 말
+  let ROOF = 0;
+  async function roofTalk(sc, actors, lines) {
+    const gen = ++ROOF, box = $('#roofDlg'), who = $('#roofWho'), say = $('#roofSay'), nx = $('#roofNx');
+    const alive = () => gen === ROOF && box && box.isConnected;
+    const byWho = { '교장선생님': actors[1], '길잡이 모자': actors[2] };
+    for (const [w, t, act] of lines) {
+      if (!alive()) return;
+      if (act) act();
+      actors.forEach(a => { a.say = false; }); if (byWho[w] && byWho[w].kind === 'principal') byWho[w].say = true;
+      who.textContent = w; say.textContent = ''; nx.hidden = true;
+      await new Promise(res => {
+        const ln = [...t]; let i = 0, done = false, to = 0;
+        const next = () => { clearTimeout(to); box.onclick = box.onkeydown = null; res(); };
+        const fin = () => { if (done) return; done = true; clearInterval(iv); say.textContent = t; nx.hidden = false; box.onclick = next; box.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); next(); } }; to = setTimeout(next, 2600 + ln.length * 30); };
+        const iv = setInterval(() => { if (!alive()) { clearInterval(iv); clearTimeout(to); return; } say.textContent += ln[i++] || ''; if (i >= ln.length) fin(); }, RM ? 1 : 32);
+        box.onclick = fin; box.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); fin(); } };
+      });
+    }
+    if (alive()) { actors.forEach(a => { a.say = false; }); nx.hidden = true; box.onclick = box.onkeydown = null; }
+  }
+
+  /* ───── 화면을 그린 뒤 붙일 것 ───── */
+  function mount(tab, arg) {
+    hud();
+    document.body.classList.toggle('cine', tab === 'gate' || (tab === 'char' && arg === 'new'));
+    if (tab === 'char') mountChar();
+    else if (tab === 'gate') runGate();
+    else if (tab === 'floor') mountFloor(G.floor);
+    else if (tab === 'roof') mountRoof();
+    else if (!tab || tab === 'map') mountSchool();
+  }
+
   // 화면을 다시 그린 뒤 할 일
   new MutationObserver(() => { if (!$('#game').hidden) mountHint(); }).observe($('#view'), { childList: true });
 
   /* ───────── 시작 ───────── */
-  Pixel.favicon();
+  Pixel.favicon(); World.scrollArt();
   ['#crest', '#crest2', '#crest3'].forEach(s => Pixel.drawCrest($(s)));
   Pixel.autoCrisp();
   Pixel.crisp(document.body);

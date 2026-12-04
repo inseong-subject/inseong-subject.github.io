@@ -54,7 +54,7 @@
         const T = Core.makeState(M, {});
         T.picks = Core.routePicks(M, T, m, 0).picks;
         const day = `2026-12-0${(r.번호 % 3) + 1}T${pad(9 + r.번호 % 8)}:${pad((r.번호 * 13) % 60)}:00`;
-        s.subs[r.학번] = [{ 회차: '1차 선택', at: day, sems: Core.toSems(M, T), top: m.n }];
+        s.subs[r.학번] = [{ 회차: '1차 선택', at: day, sems: Core.toSems(M, T), top: m.n, char: { c: m.f, l: r.번호 % 4, g: 1 }, joint: r.번호 % 5 === 1 ? '3학년 1학기 인공지능 기초(3)' : '' }];
       });
       s.fake = 1; save(s); return s;
     }
@@ -81,8 +81,9 @@
       if (a === 'save' || a === 'submit') {
         const id = tokens.student; if (!id) throw new ApiError('다시 들어와 주세요', 'token');
         const s = store(), at = new Date().toISOString();
-        if (a === 'save') { (s.prog[id] = s.prog[id] || {})[p.progress.round] = Object.assign({}, p.progress, { at }); }
-        else (s.subs[id] = s.subs[id] || []).push({ 회차: p.round, at, sems: p.sems, top: p.top || '' });
+        // 서버처럼 공동 교육과정은 글(학기 과목(학점) / …)로 둔다
+        if (a === 'save') { (s.prog[id] = s.prog[id] || {})[p.progress.round] = Object.assign({}, p.progress, { at, joint: Core.jointText(p.progress.joint) }); }
+        else (s.subs[id] = s.subs[id] || []).push({ 회차: p.round, at, sems: p.sems, top: p.top || '', char: p.char || null, joint: Core.jointText(p.joint) });
         save(s); return { ok: true, at };
       }
       if (a === 'staffLogin') {

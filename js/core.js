@@ -93,12 +93,16 @@
     (d.majors || []).forEach(r => {
       const id = (r['학과ID'] || '').trim(); if (!id) return;
       const m = { id, n: r['학과명'] || id, f: r['계열'] || '기타', ic: r['아이콘'] || 'school', d: r['한줄소개'] || '', s: list(r['대학에서배우는것']), j: list(r['졸업후']), fit: r['이런학생'] || '', cn: r['커리어넷학과코드'] || '', src: r['출처'] || '', rules: [] };
+      // 학과 정보(노선도 옆 칸): 주요교과목 '과목:설명/…', 관련직업·관련자격 '/', 진출분야 '기업:…|연구:…|공공:…'
+      m.cs = list(r['주요교과목']).map(x => { const i = x.indexOf(':'); return i < 0 ? { n: x, d: '' } : { n: x.slice(0, i).trim(), d: x.slice(i + 1).trim() }; }).filter(x => x.n);
+      m.jobs = list(r['관련직업']); m.certs = list(r['관련자격']);
+      m.paths = {}; String(r['진출분야'] || '').split('|').forEach(x => { const i = x.indexOf(':'); if (i > 0 && x.slice(i + 1).trim()) m.paths[x.slice(0, i).trim()] = x.slice(i + 1).trim(); });
       majors.push(m); byId[id] = m;
     });
     (d.rules || []).forEach(r => {
       const id = (r['학과ID'] || '').trim(); if (!id) return;
       let m = byId[id];
-      if (!m) { m = byId[id] = { id, n: r['학과명'] || id, f: '기타', ic: 'school', d: '', s: [], j: [], fit: '', cn: '', src: '', rules: [] }; majors.push(m); }
+      if (!m) { m = byId[id] = { id, n: r['학과명'] || id, f: '기타', ic: 'school', d: '', s: [], j: [], fit: '', cn: '', src: '', cs: [], jobs: [], certs: [], paths: {}, rules: [] }; majors.push(m); }
       const u = r['기준대학'] || '', y = String(r['연도'] || ''), kind = (r['구분'] || '').trim();
       let rule = m.rules.find(x => x.u === u && x.y === y);
       if (!rule) m.rules.push(rule = { u, y, ex: true, core: [], rec: [], nof: [], src: r['출처'] || '' });
@@ -378,6 +382,28 @@
   // 시트에 저장할 모양: { '2-1': ['화학',...], ... }
   function toSems(M, S) { const o = {}; SEMS.forEach(k => { o[k] = isOpen(S, k) ? picksIn(S, k) : (S.taken[k] || []).slice(); }); return o; }
   function fromSems(o) { const picks = []; Object.entries(o || {}).forEach(([k, v]) => { const key = semKey(k); if (key) (Array.isArray(v) ? v : list(v)).forEach(c => picks.push(`${key}|${c}`)); }); return picks; }
+  // 공동 교육과정: { '2-1': [{ n: 과목, cr: 학점 }] } — 학기마다 3과목, 과목 이름 30자, 학점 1~6
+  // 시트에는 사람이 읽는 글로 둔다: '2학년 1학기 인공지능 기초(3) / 3학년 1학기 심리학(2)'
+  function cleanJoint(v) {
+    if (typeof v === 'string') return parseJoint(v);
+    const o = {};
+    Object.entries(v && typeof v === 'object' ? v : {}).forEach(([k, arr]) => {
+      const key = semKey(k); if (!key || !Array.isArray(arr)) return;
+      const L = arr.map(x => ({ n: String((x && x.n) || '').replace(/[()/\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30), cr: Math.min(6, Math.max(1, Math.round(+(x && x.cr) || 0))) })).filter(x => x.n).slice(0, 3);
+      if (L.length) o[key] = (o[key] || []).concat(L).slice(0, 3);
+    });
+    return o;
+  }
+  function jointText(v) { const o = cleanJoint(v); return SEMS.filter(k => o[k]).flatMap(k => o[k].map(x => `${semName(k)} ${x.n}(${x.cr})`)).join(' / '); }
+  function parseJoint(t) {
+    const o = {};
+    String(t || '').split('/').map(x => x.trim()).filter(Boolean).forEach(x => {
+      const m = x.match(/^([123])학년\s*([12])학기\s+(.+?)\s*\((\d)\)$/); if (!m) return;
+      const k = `${m[1]}-${m[2]}`; (o[k] = o[k] || []).push({ n: m[3], cr: +m[4] });
+    });
+    return cleanJoint(o);
+  }
+  const jointCredits = v => Object.values(cleanJoint(v)).reduce((a, L) => a + L.reduce((b, x) => b + x.cr, 0), 0);
   // 두 제출본 비교(변경 회차): 학기마다 빠진 과목·새 과목
   function diffSems(a, b) {
     const out = {};
@@ -412,7 +438,7 @@
   }
 
   const Core = { SEMS, semName, schoolYear, semIdx, semKey, BASIC, parseCSV, toObjects, buildModel, makeState, isOpen, blockOf, picksIn, picksOfBlock, semCourses, hadMap, has, preOk, canPick, toggle, prune,
-    fit, best, ranking, ending, routePicks, routeWarnings, credits, creditOf, stageState, emptySlots, toSems, fromSems, diffSems, checkPlan, offered, list };
+    fit, best, ranking, ending, routePicks, routeWarnings, credits, creditOf, stageState, emptySlots, toSems, fromSems, diffSems, checkPlan, offered, list, cleanJoint, jointText, parseJoint, jointCredits };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core;
   else root.Core = Core;
 })(typeof window !== 'undefined' ? window : globalThis);

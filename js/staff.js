@@ -4,6 +4,7 @@
  * - 관리자(관리자 코드): + 자료 올리기(엑셀·CSV → 미리 보기·검사 → 반영·되돌리기), 회차·설정, 교사 코드, 기록 */
 (function () {
   'use strict';
+  const FN = { 인문: '인문계열', 사회: '사회·경상계열', 자연: '자연계열', 공학: '공학계열', 의약: '의약계열', 교육: '교육계열' };
   const { esc, ic, fmtTime, toast, sheet, closeSheet, $ } = App;
   const SITE = 'https://inseong-subject.github.io/';
   const ST = { role: null, grade: 1, cls: 1, tab: '', data: null, admin: null, files: [] };
@@ -86,18 +87,18 @@
       const d = s.sub && s.prev ? Core.diffSems(s.prev.sems, s.sub.sems) : {};
       const cells = SEM4.map(k => { const now = semList(s.sub && s.sub.sems, k), plus = new Set((d[k] || {}).plus || []); return `<td>${now.map(c => plus.has(c) ? `<b class="chg">${esc(c)}</b>` : esc(c)).join(', ') || (s.sub && fxText(M, k) ? `<small class="note">${esc(fxText(M, k))}</small>` : '')}${(d[k] || {}).minus && d[k].minus.length ? `<br><small class="chg">빠짐: ${d[k].minus.map(esc).join(', ')}</small>` : ''}</td>`; }).join('');
       const cr = s.sub && M ? Core.credits(M, Core.makeState(M, { openFrom: '2-1', picks: Core.fromSems(s.sub.sems) })) : null;
-      return `<tr><td class="c">${s.번호}</td><td>${esc(s.이름)}</td><td>${s.sub ? `제출<br><small>${fmtTime(s.sub.at)}</small>` : s.progress ? `<span class="chg">고르는 중</span><br><small>${fmtTime(s.progress.at)}</small>` : '<span class="chg">시작 안 함</span>'}</td>${cells}<td>${s.sub ? esc((s.sub.top || '').split('/').slice(0, 3).join(', ')) : ''}${cr && cr.basic.over ? `<br><small class="chg">국수영 ${cr.basic.got}학점</small>` : ''}</td></tr>`;
+      return `<tr><td class="c">${s.번호}</td><td>${esc(s.이름)}</td><td>${s.sub ? `제출<br><small>${fmtTime(s.sub.at)}</small>` : s.progress ? `<span class="chg">고르는 중</span><br><small>${fmtTime(s.progress.at)}</small>` : '<span class="chg">시작 안 함</span>'}</td>${cells}<td>${s.sub ? esc((s.sub.top || '').split('/').slice(0, 3).join(', ')) : ''}${cr && cr.basic.over ? `<br><small class="chg">국수영 ${cr.basic.got}학점</small>` : ''}${s.sub && s.sub.char && s.sub.char.c ? `<br><small>계열: ${esc(FN[s.sub.char.c] || s.sub.char.c)}</small>` : ''}${s.sub && s.sub.joint ? `<br><small>공동 교육과정: ${esc(s.sub.joint)}</small>` : ''}</td></tr>`;
     }).join('');
     const round = list[0] ? list[0].round : '';
     view().innerHTML = `<section class="win"><h2>${ic('users', '#ffe08a')} ${ST.grade}학년 ${ST.cls}반 결과 <span class="badge gold">${esc(round)}</span></h2>${picker(false)}
       <p>제출 <b>${done.length}</b> / ${list.length}명${not.length ? ` · 아직: ${not.map(s => `${s.번호}번 ${esc(s.이름)}`).join(', ')}` : ''}</p>
       <div class="row"><button class="pxbtn" type="button" id="pClass">${ic('printer', '#1a1230')} 반 결과 인쇄(A4)</button><button class="pxbtn plain" type="button" id="pEach">학생별 한 장 인쇄</button><button class="pxbtn plain" type="button" id="csv">CSV로 받기</button></div>
-      <div class="scroll" style="margin-top:12px"><table class="stable"><thead><tr><th>번호</th><th>이름</th><th>제출</th>${SEM4.map(k => `<th>${Core.semName(k)}</th>`).join('')}<th>열린 길(앞 3)</th></tr></thead><tbody>${rows || '<tr><td colspan="8">학생이 없어요(명렬표를 올렸는지 확인)</td></tr>'}</tbody></table></div>
+      <div class="scroll" style="margin-top:12px"><table class="stable"><thead><tr><th>번호</th><th>이름</th><th>제출</th>${SEM4.map(k => `<th>${Core.semName(k)}</th>`).join('')}<th>열린 길(앞 3) · 계열 · 공동 교육과정</th></tr></thead><tbody>${rows || '<tr><td colspan="8">학생이 없어요(명렬표를 올렸는지 확인)</td></tr>'}</tbody></table></div>
       <p class="note">굵은 빨간 글자 = 앞 회차 제출본과 달라진 과목. 이 프로그램은 계획과 수요 파악용이에요. 실제 수강 신청·변경 승인은 학교 절차를 따릅니다.</p></section>`;
     bindPicker();
     $('#pClass').onclick = () => printClass(list, round, M);
     $('#pEach').onclick = () => printEach(list, round, M);
-    $('#csv').onclick = () => download(`${ST.grade}학년${ST.cls}반_선택결과.csv`, [['번호', '이름', '제출시각', ...SEM4.map(Core.semName), '열린 길']].concat(list.map(s => [s.번호, s.이름, s.sub ? s.sub.at : '', ...SEM4.map(k => semList(s.sub && s.sub.sems, k).join('/') || (s.sub ? fxText(M, k) : '')), s.sub ? s.sub.top || '' : ''])));
+    $('#csv').onclick = () => download(`${ST.grade}학년${ST.cls}반_선택결과.csv`, [['번호', '이름', '제출시각', ...SEM4.map(Core.semName), '열린 길', '계열', '공동 교육과정']].concat(list.map(s => [s.번호, s.이름, s.sub ? s.sub.at : '', ...SEM4.map(k => semList(s.sub && s.sub.sems, k).join('/') || (s.sub ? fxText(M, k) : '')), s.sub ? s.sub.top || '' : '', s.sub && s.sub.char ? FN[s.sub.char.c] || '' : '', s.sub ? s.sub.joint || '' : ''])));
   }
   function doPrint(html) { $('#printArea').innerHTML = html; setTimeout(() => window.print(), 50); }
   function printClass(list, round, M) {
@@ -112,7 +113,8 @@
       const cr = M ? Core.credits(M, Core.makeState(M, { openFrom: '2-1', picks: Core.fromSems(s.sub.sems) })) : null;
       return `<div class="page"><h1>${ST.grade}학년 ${ST.cls}반 ${s.번호}번 ${esc(s.이름)} — 선택과목 (${Core.schoolYear()}학년도 · ${esc(round)})</h1><p>제출: ${fmtTime(s.sub.at)}${cr ? ` · 교과 이수학점 ${cr.total.got}학점 · 국어·수학·영어 ${cr.basic.got}학점` : ''}</p>
         <table><thead><tr><th>학기</th><th>고른 과목</th>${cr ? '<th>학점</th>' : ''}</tr></thead><tbody>${SEM4.map(k => `<tr><td>${Core.semName(k)}</td><td>${semList(s.sub.sems, k).map(esc).join(', ') || esc(fxText(M, k))}</td>${cr ? `<td>${cr.sems[k].got}</td>` : ''}</tr>`).join('')}</tbody></table>
-        <p style="margin-top:4mm">지금 과목으로 열린 길: ${esc((s.sub.top || '').split('/').join(', ') || '-')}</p><p style="margin-top:10mm">학생 확인: ______________ &nbsp;&nbsp; 보호자 확인: ______________ &nbsp;&nbsp; 담임 확인: ______________</p></div>`;
+        ${s.sub.joint ? `<p style="margin-top:3mm">공동 교육과정(학생이 적은 계획, ${Core.jointCredits(s.sub.joint)}학점): ${esc(s.sub.joint)}</p>` : ''}
+        <p style="margin-top:4mm">지금 과목으로 열린 길: ${esc((s.sub.top || '').split('/').join(', ') || '-')}${s.sub.char && s.sub.char.c ? ` · 고른 계열: ${esc(FN[s.sub.char.c] || '')}` : ''}</p><p style="margin-top:10mm">학생 확인: ______________ &nbsp;&nbsp; 보호자 확인: ______________ &nbsp;&nbsp; 담임 확인: ______________</p></div>`;
     }).join('') || '<p>제출한 학생이 없어요.</p>');
   }
   function download(name, rows) {
@@ -162,7 +164,7 @@
   const HEADS = {
     plan: ['입학년도', '학기', '블록', '택', '학점', '과목', '교과', '유형', '선수과목'],
     courses: ['과목', '교과', '유형', '아이콘', '한줄소개', '배우는것', '키우는능력', '선수과목', '선생님한마디', '출처'],
-    majors: ['학과ID', '학과명', '계열', '아이콘', '한줄소개', '대학에서배우는것', '졸업후', '이런학생', '커리어넷학과코드', '출처'],
+    majors: ['학과ID', '학과명', '계열', '아이콘', '한줄소개', '대학에서배우는것', '졸업후', '이런학생', '주요교과목', '관련직업', '진출분야', '관련자격', '커리어넷학과코드', '출처'],
     rules: ['학과ID', '학과명', '기준대학', '연도', '구분', '과목', '출처'],
     roster: ['학번', '이름', '상태'],
   };
