@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>인성 과목선택 가이드</title>
+<link rel="stylesheet" href="css/style.css?v=4b7dc5c5">
+<link rel="stylesheet" href="css/game.css?v=5bf5537a">
+</head>
+<body>
+<!-- 모자 화면: 로그인 · 엔딩 -->
+<main class="stage" id="hatScreen" hidden>
+  <header class="hhead">
+    <div class="brand"><canvas class="crest" id="crest" role="img" aria-label="광주인성고등학교 교표"></canvas><h1 id="title">인성 과목선택 가이드</h1></div>
+    <p class="yr"><span class="yr-tag" data-yr></span></p>
+    <p class="sub">INSUNG SUBJECT GUIDE · 2·3학년 선택과목 설계</p>
+  </header>
+  <div class="scene-wrap">
+    <div class="frame pxbox"><canvas id="scene" role="img" aria-label="맑은 하늘 아래 광주인성고 본관 앞 잔디 운동장. 책 더미 위에 흰 눈썹과 외알 안경을 한 늙은 보라색 모자가 있다."></canvas></div>
+    <div class="banner" id="banner" hidden>
+      <span class="chip pxbox" id="bannerChip">같은 장비, 여러 갈래</span>
+      <span class="big" id="bannerBig"></span>
+      <span class="note">하나로 정해 주지 않아요 · 권장과목은 지원 자격이 아니라 평가 참고</span>
+    </div>
+  </div>
+  <section class="dlg pxbox" id="dlg" aria-live="polite">
+    <span class="who pxbox" id="who" hidden>길잡이 모자</span>
+    <p id="say"></p>
+    <form id="form" hidden autocomplete="off">
+      <label id="flabel" for="inp"></label>
+      <input class="pxin pxbox" id="inp" inputmode="numeric" autocomplete="off" spellcheck="false">
+      <button class="pxbtn" type="submit">확인</button>
+    </form>
+    <div class="choices" id="choices"></div>
+    <span class="more" id="more" hidden aria-hidden="true">▼</span>
+  </section>
+  <section class="result pxbox" id="result" hidden aria-label="지금 장비로 열린 길"></section>
+  <div class="foot" id="hatFoot">
+    <span id="demoNote"></span>
+    <button class="link" type="button" id="toStaff">선생님이신가요? 교사 코드로 들어가기</button>
+  </div>
+</main>
+
+<!-- 게임 화면: 캐릭터 · 정문 · 학교(층) · 스킬북 · 전직 안내 · 모험 기록 · 옥상 -->
+<div id="game" hidden>
+  <header class="topbar">
+    <div class="tb-brand"><canvas class="crest sm" id="crest2" aria-hidden="true"></canvas><b>인성 과목선택 가이드</b><span class="tb-yr" data-yr></span></div>
+    <div class="tb-me" id="me"></div>
+    <span class="tb-save" id="saveState" aria-live="polite"></span>
+    <button class="tb-btn" type="button" id="snd" aria-pressed="false">소리 끔</button>
+    <button class="tb-btn" type="button" id="logout">나가기</button>
+  </header>
+  <nav class="tabs" id="tabs" aria-label="화면 고르기">
+    <a href="#/map" data-tab="map">학교 지도</a>
+    <a href="#/stage" data-tab="stage">스킬북</a>
+    <a href="#/char" data-tab="char">캐릭터</a>
+    <a href="#/goal" data-tab="goal">전직 안내</a>
+    <a href="#/credits" data-tab="credits">모험 기록</a>
+    <a href="#/roof" data-tab="roof" class="gold">옥상·전직</a>
+  </nav>
+  <main id="view" class="view"></main>
+</div>
+
+<!-- 교사·관리자 화면 -->
+<div id="staff" hidden>
+  <header class="topbar">
+    <div class="tb-brand"><canvas class="crest sm" id="crest3" aria-hidden="true"></canvas><b>인성 과목선택 가이드</b><span class="tb-yr" data-yr></span><span class="tb-role" id="staffRole"></span></div>
+    <button class="tb-btn" type="button" id="staffOut">나가기</button>
+  </header>
+  <nav class="tabs" id="staffTabs" aria-label="교사 화면 고르기"></nav>
+  <main id="staffView" class="view"></main>
+</div>
+
+<div class="overlay" id="sheet" hidden>
+  <div class="sheet pxbox" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <button class="x" type="button" id="sheetClose" aria-label="닫기">✕</button>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+<div class="toast pxbox" id="toast" hidden role="status"></div>
+<div id="printArea" aria-hidden="true"></div>
+<noscript>이 화면은 자바스크립트가 켜져 있어야 동작해요.</noscript>
+
+<script src="js/config.js?v=17a9c644"></script>
+<script src="js/icons.js?v=2600f63a"></script>
+<script src="js/core.js?v=8f6a9706"></script>
+<script src="js/pixel.js?v=83bec46d"></script>
+<script src="js/xlsx.js?v=1ce07bd5"></script>
+<script src="js/api.js?v=4ce23a14"></script>
+<script src="js/sprites.js?v=03a9d2ea"></script>
+<script src="js/world.js?v=71dfa0ea"></script>
+<script src="js/app.js?v=3557cbc4"></script>
+<script src="js/staff.js?v=bfe7c123"></script>
+</body>
+</html>

@@ -1,0 +1,245 @@
+/* 캐릭터 도트 그림(코드로 그림, 그림 파일 없음): 학생(모습 4가지 × 계열 옷 7가지), 교장선생님.
+ * 크게 16×24칸, 작게(건물 지도 위) 8×12칸. 앞·옆·뒤 + 걷기 4장면, 인사, 만세. */
+(function () {
+  'use strict';
+  const O = '#1a1230';
+  const SKIN = { s: '#f6c9a0', S: '#e2a67c', c: '#f29a8a', m: '#b4554a' };
+  const LOOKS = [
+    { name: '짧은 머리', h: '#3a2a22', H: '#6a4e3c', st: 'short' },
+    { name: '긴 머리', h: '#221b33', H: '#4a4066', st: 'long' },
+    { name: '묶은 머리', h: '#5b3a22', H: '#8a5c38', st: 'tail' },
+    { name: '곱슬머리', h: '#2d2220', H: '#5a463c', st: 'curly' },
+  ];
+  // 계열 = 직업(클래스). 옷 색 a/A(그늘), b(덧댐), x(문양), p(바지), 들고 있는 것, 머리에 쓰는 것, 가슴 무늬
+  const CLASSES = {
+    인문: { job: '현자', a: '#6a4fb3', A: '#4b357f', b: '#f0c04a', x: '#f0c04a', p: '#33285a', item: 'book', head: 'cap', chest: 'emblem', ic: 'book' },
+    사회: { job: '전략가', a: '#2b3f7a', A: '#1c2a55', b: '#f4f2ea', x: '#d9534a', p: '#1c2a55', item: 'case', head: '', chest: 'tie', ic: 'scale' },
+    자연: { job: '탐구자', a: '#3f8f4f', A: '#2b6a39', b: '#e3cf92', x: '#b6ec8a', p: '#6b5a3a', item: 'flask', head: 'safari', chest: 'vest', ic: 'leaf' },
+    공학: { job: '발명가', a: '#e07a2e', A: '#ad5718', b: '#8a8f98', x: '#ffd166', p: '#4a4f5a', item: 'wrench', head: 'goggles', chest: 'straps', ic: 'robot' },
+    의약: { job: '치유사', a: '#f2f4f7', A: '#c3ccd8', b: '#2fa39a', x: '#2fa39a', p: '#2c5f6b', item: 'staff', head: '', chest: 'coat', ic: 'stethoscope' },
+    교육: { job: '스승', a: '#d9a83a', A: '#a57a20', b: '#7a4f36', x: '#fdf8ea', p: '#4a3a2a', item: 'pointer', head: 'glasses', chest: 'emblem', ic: 'school' },
+    '': { job: '견습생', a: '#24407a', A: '#172d58', b: '#f4f2ea', x: '#f0b429', p: '#2a2f45', item: '', head: '', chest: 'tie', ic: 'compass' },
+  };
+
+  function grid(w, h) {
+    const px = new Array(w * h).fill(null);
+    const put = (x, y, c) => { if (c && x >= 0 && y >= 0 && x < w && y < h) px[y * w + x] = c; };
+    const rect = (x0, y0, x1, y1, c) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) put(x, y, c); };
+    const canvas = () => {
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const g = cv.getContext('2d'), img = g.createImageData(w, h);
+      px.forEach((c, i) => { if (!c) return; const n = parseInt(c.slice(1), 16); img.data.set([n >> 16, (n >> 8) & 255, n & 255, 255], i * 4); });
+      g.putImageData(img, 0, 0); return cv;
+    };
+    return { put, rect, canvas, w, h };
+  }
+
+  /* ───── 머리(16×24 공통) ───── */
+  function head(g, P, hy, dir, eyes) {
+    const { put, rect } = g, y = n => n + hy;
+    if (dir === 'back') {
+      rect(4, y(2), 11, y(2), O); put(3, y(3), O); put(12, y(3), O); rect(4, y(3), 11, y(3), P.h);
+      for (let r = 4; r <= 9; r++) { put(2, y(r), O); put(13, y(r), O); rect(3, y(r), 12, y(r), P.h); }
+      put(3, y(10), O); put(12, y(10), O); rect(4, y(10), 11, y(10), P.h); rect(4, y(11), 11, y(11), O);
+      rect(5, y(4), 7, y(4), P.H); put(4, y(5), P.H);
+      hair(g, P, hy, 'back'); return;
+    }
+    rect(4, y(2), 11, y(2), O); put(3, y(3), O); put(12, y(3), O); rect(4, y(3), 11, y(3), SKIN.s);
+    for (let r = 4; r <= 9; r++) { put(2, y(r), O); put(13, y(r), O); rect(3, y(r), 12, y(r), SKIN.s); }
+    put(3, y(10), O); put(12, y(10), O); rect(4, y(10), 11, y(10), SKIN.S); rect(4, y(11), 11, y(11), O);
+    if (dir === 'side') {
+      if (eyes === 'happy') { put(9, y(7), O); put(10, y(6), O); put(11, y(7), O); } else { put(10, y(6), O); put(10, y(7), O); }
+      put(11, y(8), SKIN.c); put(12, y(9), SKIN.m); put(7, y(7), SKIN.S); put(7, y(8), SKIN.S);
+    } else {
+      if (eyes === 'happy') { [[4, 7], [5, 6], [6, 7], [9, 7], [10, 6], [11, 7]].forEach(([a, b]) => put(a, y(b), O)); }
+      else { put(5, y(6), O); put(5, y(7), O); put(10, y(6), O); put(10, y(7), O); }
+      put(4, y(8), SKIN.c); put(11, y(8), SKIN.c);
+      if (eyes === 'cheer') { put(7, y(9), O); put(8, y(9), O); put(7, y(10), SKIN.m); put(8, y(10), SKIN.m); }
+      else { put(7, y(9), SKIN.m); put(8, y(9), SKIN.m); }
+    }
+    hair(g, P, hy, dir);
+  }
+  function hair(g, P, hy, dir) {
+    const { put, rect } = g, y = n => n + hy, h = P.h, H = P.H, st = P.st;
+    if (dir === 'back') {
+      if (st === 'long') for (let r = 10; r <= 14; r++) { put(2, y(r), O); rect(3, y(r), 12, y(r), h); put(13, y(r), O); }
+      if (st === 'long') rect(3, y(15), 12, y(15), O);
+      if (st === 'tail') { rect(7, y(11), 8, y(14), h); put(6, y(12), O); put(9, y(12), O); rect(7, y(15), 8, y(15), O); rect(7, y(10), 8, y(10), '#e0507a'); }
+      if (st === 'curly') { put(1, y(5), O); put(14, y(5), O); put(2, y(5), h); put(13, y(5), h); rect(4, y(1), 11, y(1), O); }
+      return;
+    }
+    // 정수리
+    rect(4, y(1), 11, y(1), O); put(3, y(2), O); put(12, y(2), O); rect(4, y(2), 11, y(2), h);
+    put(2, y(3), O); put(13, y(3), O); rect(3, y(3), 12, y(3), h); rect(5, y(2), 7, y(2), H);
+    if (dir === 'side') {
+      rect(3, y(4), 12, y(4), h); rect(3, y(5), 7, y(5), h); put(11, y(5), h);
+      rect(3, y(6), 6, y(8), h); rect(3, y(9), 5, y(9), h); put(4, y(4), H);
+      if (st === 'long') { for (let r = 10; r <= 14; r++) { put(2, y(r), O); rect(3, y(r), 6, y(r), h); put(7, y(r), O); } rect(3, y(15), 6, y(15), O); }
+      if (st === 'tail') { rect(0, y(5), 2, y(8), h); put(0, y(4), O); rect(0, y(9), 2, y(9), O); put(2, y(5), '#e0507a'); }
+      if (st === 'curly') { put(1, y(4), O); put(1, y(7), O); put(2, y(5), h); put(2, y(6), h); rect(4, y(0), 10, y(0), O); rect(4, y(1), 10, y(1), h); }
+      return;
+    }
+    rect(3, y(4), 12, y(4), h); [3, 4, 7, 11, 12].forEach(x => put(x, y(5), h)); put(3, y(6), h); put(12, y(6), h);
+    put(5, y(4), H); put(9, y(3), H);
+    if (st === 'long') for (let r = 6; r <= 14; r++) { put(1, y(r), O); put(2, y(r), h); put(13, y(r), h); put(14, y(r), O); if (r > 9) { put(3, y(r), h); put(12, y(r), h); } }
+    if (st === 'long') { rect(1, y(15), 3, y(15), O); rect(12, y(15), 14, y(15), O); }
+    if (st === 'tail') { rect(14, y(4), 14, y(9), h); put(15, y(5), O); put(15, y(6), h); put(15, y(7), h); put(15, y(8), O); put(14, y(3), O); put(14, y(10), O); put(13, y(4), '#e0507a'); }
+    if (st === 'curly') { [[1, 4], [1, 5], [1, 6], [14, 4], [14, 5], [14, 6]].forEach(([a, b]) => put(a, y(b), O)); [[2, 4], [2, 5], [2, 6], [13, 4], [13, 5], [13, 6]].forEach(([a, b]) => put(a, y(b), h)); put(4, y(0), O); put(7, y(0), O); put(10, y(0), O); put(6, y(5), h); put(9, y(5), h); }
+  }
+  // 모자·안경 등(앞·옆)
+  function headwear(g, C, hy, dir) {
+    const { put, rect } = g, y = n => n + hy;
+    if (C.head === 'cap') { rect(2, y(0), 13, y(0), O); rect(3, y(1), 12, y(1), '#2a2160'); rect(1, y(1), 1, y(1), O); put(14, y(1), O); rect(4, y(2), 11, y(2), '#2a2160'); put(dir === 'side' ? 4 : 12, y(2), C.b); put(dir === 'side' ? 4 : 12, y(3), C.b); put(dir === 'side' ? 4 : 12, y(4), C.b); }
+    if (C.head === 'safari') { rect(4, y(0), 11, y(0), O); rect(4, y(1), 11, y(2), '#c9a46a'); rect(5, y(1), 10, y(1), '#dcbd84'); rect(1, y(3), 14, y(3), O); rect(2, y(3), 13, y(3), '#b08a50'); rect(4, y(2), 11, y(2), '#6b4a2e'); }
+    if (C.head === 'goggles') {
+      if (dir === 'side') { rect(3, y(3), 12, y(3), '#4a4f5a'); rect(9, y(2), 11, y(4), O); put(10, y(3), '#7fd3f0'); }
+      else { rect(2, y(3), 13, y(3), '#4a4f5a'); rect(3, y(2), 6, y(4), O); rect(9, y(2), 12, y(4), O); rect(4, y(3), 5, y(3), '#7fd3f0'); rect(10, y(3), 11, y(3), '#7fd3f0'); }
+    }
+    if (C.head === 'glasses') {
+      if (dir === 'side') { rect(9, y(5), 11, y(5), O); put(11, y(6), O); put(11, y(7), O); rect(9, y(8), 11, y(8), O); }
+      else { [[3, 6], [3, 7], [7, 6], [7, 7], [8, 6], [8, 7], [12, 6], [12, 7]].forEach(([a, b]) => put(a, y(b), O)); rect(3, y(5), 7, y(5), O); rect(8, y(5), 12, y(5), O); rect(4, y(8), 6, y(8), O); rect(9, y(8), 11, y(8), O); put(6, y(6), '#dff0fa'); put(11, y(6), '#dff0fa'); }
+    }
+  }
+
+  /* ───── 몸 ───── */
+  function body(g, C, f, dir, pose) {
+    const { put, rect } = g, a = C.a, A = C.A, b = C.b, x = C.x, s = SKIN.s;
+    const walk = pose === 'walk';
+    if (dir === 'side') {
+      put(4, 12, O); rect(5, 12, 10, 12, a); put(11, 12, O); put(9, 12, b);
+      for (let r = 13; r <= 17; r++) { put(4, r, O); rect(5, r, 10, r, a); put(11, r, O); }
+      rect(5, 18, 10, 18, A); put(4, 18, O); put(11, 18, O);
+      if (C.chest === 'coat') { rect(9, 12, 10, 16, b); }
+      if (C.chest === 'tie') { put(10, 13, x); put(10, 14, x); }
+      // 팔: 걸을 때 앞뒤로
+      const sw = walk ? [0, 2, 0, -2][f] : 0;
+      for (let r = 13; r <= 16; r++) rect(7, r, 8, r, A);
+      const hx = 7 + sw;
+      rect(hx, 17, hx + 1, 17, s); rect(hx, 18, hx + 1, 18, O); if (sw) { rect(7 + Math.sign(sw), 16, 8 + Math.sign(sw), 16, A); }
+      // 다리
+      if (!walk || f % 2 === 0) {
+        rect(6, 19, 9, 21, C.p); put(5, 19, O); put(10, 19, O); put(5, 20, O); put(10, 20, O); put(5, 21, O); put(10, 21, O); put(7, 20, O);
+        rect(5, 22, 11, 22, '#3a2a22'); put(4, 22, O); put(12, 22, O); rect(5, 23, 11, 23, O);
+      } else {
+        const back = f === 1 ? '#00000000' : null;
+        const pf = f === 1 ? C.p : A, pb = f === 1 ? A : C.p;
+        rect(8, 19, 9, 19, pf); rect(9, 20, 10, 20, pf); rect(10, 21, 11, 21, pf); rect(10, 22, 13, 22, '#3a2a22'); rect(10, 23, 13, 23, O); put(14, 22, O); put(12, 21, O);
+        rect(6, 19, 7, 19, pb); rect(5, 20, 6, 20, pb); rect(4, 21, 5, 21, pb); rect(2, 22, 5, 22, '#3a2a22'); rect(2, 23, 5, 23, O); put(1, 22, O); put(3, 21, O);
+        put(5, 19, O); put(10, 19, O); put(back ? 0 : 0, 0, null);
+      }
+      return;
+    }
+    // 앞·뒤
+    put(3, 12, O); rect(4, 12, 11, 12, a); put(12, 12, O);
+    if (dir === 'front') { put(6, 12, b); put(9, 12, b); put(7, 12, s); put(8, 12, s); }
+    const up = pose === 'cheer';
+    for (let r = 13; r <= 16; r++) {
+      put(1, r, up ? null : O); if (!up) { rect(2, r, 3, r, a); rect(12, r, 13, r, a); put(3, r, A); put(12, r, A); }
+      rect(4, r, 11, r, a); put(14, r, up ? null : O);
+      if (up) { put(3, r, O); put(12, r, O); }
+    }
+    if (up) { // 만세: 팔을 위로
+      for (let r = 7; r <= 12; r++) { put(0, r, O); rect(1, r, 2, r, a); put(3, r, r < 12 ? O : null); put(15, r, O); rect(13, r, 14, r, a); put(12, r, r < 12 ? O : null); }
+      rect(1, 5, 2, 6, s); rect(13, 5, 14, 6, s); rect(1, 4, 2, 4, O); rect(13, 4, 14, 4, O);
+    } else {
+      put(1, 17, O); rect(2, 17, 3, 17, s); rect(12, 17, 13, 17, s); put(14, 17, O); rect(2, 18, 3, 18, O); rect(12, 18, 13, 18, O);
+    }
+    rect(4, 17, 11, 17, b); put(3, 17, up ? O : null); put(12, 17, up ? O : null);
+    put(3, 18, O); rect(4, 18, 11, 18, A); put(12, 18, O);
+    if (dir === 'front') chest(g, C);
+    if (dir === 'back') { rect(5, 13, 10, 17, '#7a4f36'); rect(5, 13, 10, 13, '#5c3a26'); rect(6, 15, 9, 15, '#9a6a4a'); put(4, 13, '#5c3a26'); put(11, 13, '#5c3a26'); }
+    // 다리(걷기: 한쪽씩 들기)
+    const lift = walk ? [0, 1, 0, 2][f] : 0;
+    const leg = (x0, up1) => {
+      const yb = 21 - up1; put(x0 - 1, 19, O); put(x0 + 2, 19, O);
+      for (let r = 19; r <= yb; r++) { rect(x0, r, x0 + 1, r, C.p); put(x0 - 1, r, O); put(x0 + 2, r, O); }
+      rect(x0 - 1, yb + 1, x0 + 2, yb + 1, '#3a2a22'); put(x0 - 1, yb + 1, O); put(x0 + 2, yb + 1, O); rect(x0 - 1, yb + 2, x0 + 2, yb + 2, O);
+    };
+    leg(5, lift === 1 ? 1 : 0); leg(9, lift === 2 ? 1 : 0);
+  }
+  function chest(g, C) {
+    const { put, rect } = g;
+    if (C.chest === 'emblem') { rect(7, 14, 8, 15, C.x); put(6, 13, C.b); put(9, 13, C.b); }
+    if (C.chest === 'tie') { rect(6, 13, 9, 13, C.b); rect(7, 13, 8, 16, C.x); put(7, 13, C.b); put(6, 14, C.b); put(9, 14, C.b); }
+    if (C.chest === 'vest') { rect(5, 13, 5, 16, C.b); rect(10, 13, 10, 16, C.b); put(7, 15, C.x); put(8, 14, C.x); }
+    if (C.chest === 'straps') { rect(5, 12, 5, 15, C.b); rect(10, 12, 10, 15, C.b); rect(6, 15, 9, 16, C.A); put(7, 15, C.x); }
+    if (C.chest === 'coat') { rect(7, 12, 8, 14, C.b); put(6, 13, C.A); put(9, 13, C.A); rect(6, 15, 6, 17, C.A); rect(10, 14, 10, 14, C.b); rect(9, 15, 11, 15, C.b); put(10, 16, C.b); put(5, 14, '#8a8f98'); put(5, 15, '#8a8f98'); put(5, 16, '#5d636d'); }
+  }
+  // 손에 든 것(앞모습 오른손 쪽)
+  function item(g, C) {
+    const { put, rect } = g, it = C.item;
+    if (it === 'book') { rect(13, 14, 15, 18, O); rect(13, 15, 15, 17, '#a8413a'); put(13, 15, '#efe3c2'); put(13, 16, '#efe3c2'); put(13, 17, '#efe3c2'); put(15, 15, C.b); }
+    if (it === 'case') { rect(12, 18, 15, 21, O); rect(13, 19, 14, 20, '#7a4f36'); put(15, 19, '#7a4f36'); put(15, 20, '#7a4f36'); rect(13, 17, 14, 17, O); put(14, 19, '#f0c04a'); }
+    if (it === 'flask') { put(14, 12, O); put(14, 13, '#dff0fa'); rect(13, 14, 15, 14, O); rect(13, 15, 15, 16, '#9be06e'); put(13, 15, '#dff0fa'); rect(13, 17, 15, 17, O); put(12, 15, O); put(12, 16, O); put(15, 13, '#ffffff'); }
+    if (it === 'wrench') { rect(14, 13, 14, 19, '#8a8f98'); put(15, 14, '#5d636d'); rect(13, 11, 15, 12, '#8a8f98'); put(14, 11, null); put(14, 10, O); put(13, 10, O); put(15, 10, O); rect(14, 20, 14, 20, O); }
+    if (it === 'staff') { rect(14, 9, 14, 21, '#a0703c'); rect(13, 6, 15, 8, C.b); put(14, 5, C.b); put(14, 7, '#ffffff'); put(12, 7, O); put(16, 7, O); put(14, 22, O); }
+    if (it === 'pointer') { rect(14, 9, 14, 18, '#7a4f36'); put(14, 8, '#fdf8ea'); put(14, 7, '#fdf8ea'); put(15, 12, O); }
+  }
+
+  /* ───── 학생 한 장면 ───── */
+  const CACHE = new Map();
+  // o: { look, cls, dir: front|side|back, pose: idle|walk|bow|cheer, f: 0~3 }
+  function student(o) {
+    const key = JSON.stringify([o.look, o.cls, o.dir, o.pose, o.f]);
+    if (CACHE.has(key)) return CACHE.get(key);
+    const P = LOOKS[o.look || 0] || LOOKS[0], C = CLASSES[o.cls] || CLASSES[''], dir = o.dir || 'front', pose = o.pose || 'idle', f = o.f || 0;
+    const g = grid(16, 24);
+    body(g, C, f, dir, pose);
+    const hy = pose === 'bow' ? 2 : 0;
+    head(g, P, hy, dir, pose === 'bow' || pose === 'cheer' ? (pose === 'cheer' ? 'cheer' : 'happy') : '');
+    if (dir !== 'back') headwear(g, C, hy, dir);
+    if (dir === 'front' && pose !== 'cheer') item(g, C);
+    const cv = g.canvas(); CACHE.set(key, cv); return cv;
+  }
+
+  /* ───── 교장선생님: 은발, 안경, 짙은 양복 ───── */
+  function principal(pose = 'idle', f = 0) {
+    const key = 'P' + pose + f; if (CACHE.has(key)) return CACHE.get(key);
+    const g = grid(16, 24), { put, rect } = g;
+    const suit = { a: '#3d4450', A: '#2a2f38', b: '#f4f2ea', x: '#a8413a', p: '#2a2f38', chest: 'tie' };
+    body(g, suit, 0, 'front', 'idle');
+    const hy = pose === 'bow' ? 1 : 0;
+    head(g, { h: '#c9ccd3', H: '#eef0f3', st: 'short' }, hy, 'front', pose === 'bow' ? 'happy' : '');
+    // 이마가 넓은 은발: 정수리 비우기
+    const y = n => n + hy;
+    rect(5, y(3), 10, y(3), SKIN.s); rect(4, y(4), 11, y(4), SKIN.s); put(5, y(5), SKIN.s); put(6, y(5), SKIN.s); put(9, y(5), SKIN.s); put(10, y(5), SKIN.s); put(7, y(5), SKIN.s);
+    rect(5, y(2), 10, y(2), '#c9ccd3');
+    // 안경
+    const GL = '#5d636d'; [[3, 6], [7, 6], [8, 6], [12, 6], [3, 7], [7, 7], [12, 7], [8, 7]].forEach(([a, b]) => put(a, y(b), GL)); rect(4, y(5), 6, y(5), GL); rect(9, y(5), 11, y(5), GL); rect(4, y(8), 6, y(8), GL); rect(9, y(8), 11, y(8), GL); put(4, y(6), '#dff0fa'); put(9, y(6), '#dff0fa');
+    rect(4, y(4), 6, y(4), '#c9ccd3'); rect(9, y(4), 11, y(4), '#c9ccd3');   // 은색 눈썹
+    put(4, y(8), '#e8a08f'); put(11, y(8), '#e8a08f');
+    if (pose === 'wave') { // 오른손 흔들기
+      const up = f % 2 ? 1 : 0;
+      rect(12, 13, 14, 18, null);
+      for (let r = 8 + up; r <= 13; r++) { put(12, r, O); rect(13, r, 14, r, suit.a); put(15, r, O); }
+      rect(13, 6 + up, 14, 7 + up, SKIN.s); rect(13, 5 + up, 14, 5 + up, O); put(12, 6 + up, O); put(15, 6 + up, O);
+      rect(12, 14, 13, 18, null); put(12, 14, O); put(12, 15, O); put(12, 16, O); put(12, 17, O); put(12, 18, O);
+    }
+    const cv = g.canvas(); CACHE.set(key, cv); return cv;
+  }
+
+  /* ───── 작은 학생(건물 지도 위) 8×12 ───── */
+  function mini(o) {
+    const key = 'M' + JSON.stringify([o.look, o.cls, o.dir, o.f]); if (CACHE.has(key)) return CACHE.get(key);
+    const P = LOOKS[o.look || 0] || LOOKS[0], C = CLASSES[o.cls] || CLASSES[''], g = grid(8, 12), { put, rect } = g, f = o.f || 0;
+    rect(2, 0, 5, 0, O); rect(1, 1, 6, 1, P.h); put(0, 1, O); put(7, 1, O);
+    for (let r = 2; r <= 4; r++) { put(0, r, O); rect(1, r, 6, r, o.dir === 'back' ? P.h : SKIN.s); put(7, r, O); }
+    if (o.dir !== 'back') { rect(1, 2, 6, 2, P.h); put(2, 3, O); put(5, 3, O); }
+    rect(1, 5, 6, 5, O);
+    for (let r = 6; r <= 8; r++) { put(0, r, O); rect(1, r, 6, r, C.a); put(7, r, O); }
+    if (o.dir === 'back') { rect(2, 6, 5, 8, '#7a4f36'); } else put(3, 7, C.x);
+    const l = f % 2 ? 1 : 0;
+    rect(1, 9, 2, 10 - l, C.p); rect(5, 9, 6, 10 - (f === 3 ? 1 : 0), C.p); rect(1, 11 - l, 2, 11 - l, O); rect(5, 11 - (f === 3 ? 1 : 0), 6, 11 - (f === 3 ? 1 : 0), O);
+    put(0, 9, O); put(3, 9, O); put(4, 9, O); put(7, 9, O);
+    const cv = g.canvas(); CACHE.set(key, cv); return cv;
+  }
+
+  // 캔버스에 크게 그리기(정수배)
+  function draw(ctx, cv, x, y, k = 1, flip = false) {
+    ctx.imageSmoothingEnabled = false;
+    if (!flip) { ctx.drawImage(cv, Math.round(x), Math.round(y), cv.width * k, cv.height * k); return; }
+    ctx.save(); ctx.translate(Math.round(x) + cv.width * k, Math.round(y)); ctx.scale(-1, 1); ctx.drawImage(cv, 0, 0, cv.width * k, cv.height * k); ctx.restore();
+  }
+
+  window.Sprites = { LOOKS, CLASSES, student, principal, mini, draw };
+})();
