@@ -93,12 +93,16 @@
     (d.majors || []).forEach(r => {
       const id = (r['학과ID'] || '').trim(); if (!id) return;
       const m = { id, n: r['학과명'] || id, f: r['계열'] || '기타', ic: r['아이콘'] || 'school', d: r['한줄소개'] || '', s: list(r['대학에서배우는것']), j: list(r['졸업후']), fit: r['이런학생'] || '', cn: r['커리어넷학과코드'] || '', src: r['출처'] || '', rules: [] };
+      // 학과 정보(노선도 옆 칸): 주요교과목 '과목:설명/…', 관련직업·관련자격 '/', 진출분야 '기업:…|연구:…|공공:…'
+      m.cs = list(r['주요교과목']).map(x => { const i = x.indexOf(':'); return i < 0 ? { n: x, d: '' } : { n: x.slice(0, i).trim(), d: x.slice(i + 1).trim() }; }).filter(x => x.n);
+      m.jobs = list(r['관련직업']); m.certs = list(r['관련자격']);
+      m.paths = {}; String(r['진출분야'] || '').split('|').forEach(x => { const i = x.indexOf(':'); if (i > 0 && x.slice(i + 1).trim()) m.paths[x.slice(0, i).trim()] = x.slice(i + 1).trim(); });
       majors.push(m); byId[id] = m;
     });
     (d.rules || []).forEach(r => {
       const id = (r['학과ID'] || '').trim(); if (!id) return;
       let m = byId[id];
-      if (!m) { m = byId[id] = { id, n: r['학과명'] || id, f: '기타', ic: 'school', d: '', s: [], j: [], fit: '', cn: '', src: '', rules: [] }; majors.push(m); }
+      if (!m) { m = byId[id] = { id, n: r['학과명'] || id, f: '기타', ic: 'school', d: '', s: [], j: [], fit: '', cn: '', src: '', cs: [], jobs: [], certs: [], paths: {}, rules: [] }; majors.push(m); }
       const u = r['기준대학'] || '', y = String(r['연도'] || ''), kind = (r['구분'] || '').trim();
       let rule = m.rules.find(x => x.u === u && x.y === y);
       if (!rule) m.rules.push(rule = { u, y, ex: true, core: [], rec: [], nof: [], src: r['출처'] || '' });
