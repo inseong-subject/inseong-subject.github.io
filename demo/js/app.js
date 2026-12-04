@@ -964,59 +964,79 @@
   $('#snd').onclick = () => { World.setSound(!World.sound); $('#snd').textContent = World.sound ? '소리 켬' : '소리 끔'; $('#snd').setAttribute('aria-pressed', World.sound); };
   $('#snd').textContent = World.sound ? '소리 켬' : '소리 끔';
 
-  /* ───── 캐릭터(계열 = 직업) ───── */
+  /* ───── 캐릭터(계열 = 직업): 해 질 녘 운동장 진로 캠프 ─────
+   * 모닥불 둘레에 계열마다 한 명씩 일곱 명이 서 있고, 누르면 그 친구가 앞으로 뚜벅뚜벅 걸어 나온다(2026-12-04 선생님 요청).
+   * 장면 아래 계열 단추 줄로도 고를 수 있다(그림을 누르기 어렵거나 키보드로 고르는 학생). */
+  const CAMP = Object.keys(FIELD);                 // 왼쪽부터 인문 · 사회 · 자연 · 공학 · 의약 · 교육 · 나중에 정하기
+  const CAMP_LOOK = [1, 4, 2, 3, 5, 0, 7];          // 줄 선 친구들의 처음 모습(머리·바지가 서로 다르게)
+  const CAMP_SHORT = { 인문: '인문', 사회: '사회·경상', 자연: '자연', 공학: '공학', 의약: '의약', 교육: '교육', '': '나중에' };
   function vChar(isNew) {
-    G.cdraft = G.cdraft && G.cdraft.keep ? G.cdraft : { c: G.char ? G.char.c : '', l: G.char ? G.char.l : 0, isNew, keep: true };
+    G.cdraft = G.cdraft && G.cdraft.keep ? G.cdraft : { c: G.char ? G.char.c : '', l: G.char ? G.char.l : 0, isNew, keep: true, pick: !!G.char, lset: !!G.char };
     return `<div class="charx">
-      <div class="c-stage pxbox"><canvas id="cStage" width="64" height="72" aria-hidden="true"></canvas><div class="c-name"><b>${esc(ME.me.이름)}</b><span id="cJob"></span></div></div>
-      <section class="win c-list"><h2>${ic('users', '#ffe08a')} 계열 고르기 <small>= 내 직업</small></h2>
-        <div class="clist">${Object.keys(FIELD).map(c => `<button type="button" class="cbtn" data-cls="${esc(c)}" aria-pressed="false"><canvas width="8" height="12" aria-hidden="true"></canvas><span><b>${esc(c ? FIELD[c] : '나중에 정하기')}</b><small>${esc((Sprites.CLASSES[c] || {}).job)}</small></span></button>`).join('')}</div></section>
-      <section class="win c-info" id="cInfo"></section>
-      <section class="win c-look"><h2>${ic('mood-smile', '#ffe08a')} 모습</h2><div class="looks">${Sprites.LOOKS.map((l, i) => `<button type="button" class="lbtn" data-look="${i}" aria-pressed="false" aria-label="${esc(l.name)}"><canvas width="16" height="24" aria-hidden="true"></canvas><small>${esc(l.name)}</small></button>`).join('')}</div>
+      <div class="lu pxbox" id="luBox"><h2 class="lu-t">${ic('users', '#ffe08a')} 계열 고르기 <small>= 내 직업</small></h2><canvas id="luCv" width="192" height="108" aria-hidden="true"></canvas><p class="lu-hint" id="luHint"></p></div>
+      <div class="lu-pick" role="group" aria-label="계열 고르기">${CAMP.map(c => `<button type="button" class="cbtn" data-cls="${esc(c)}" aria-pressed="false"><canvas width="8" height="12" aria-hidden="true"></canvas><span><b><i class="ln">${esc(c ? FIELD[c] : '나중에 정하기')}</i><i class="sn">${esc(CAMP_SHORT[c])}</i></b><small>${esc((Sprites.CLASSES[c] || {}).job)}</small></span></button>`).join('')}</div>
+      <section class="win c-me"><div class="c-name"><b>${esc(ME.me.이름)}</b><span id="cJob"></span></div>
+        <div id="cLook"><h3>${ic('mood-smile', '#ffe08a')} 모습</h3><div class="looks">${Sprites.LOOKS.map((l, i) => `<button type="button" class="lbtn" data-look="${i}" aria-pressed="false" aria-label="${esc(l.name)}"><canvas width="16" height="24" aria-hidden="true"></canvas><small>${esc(l.name)}</small></button>`).join('')}</div>
         <div class="looks pants" role="group" aria-label="교복 바지 색">${Sprites.PANTS.map((p, i) => `<button type="button" class="lbtn pbtn" data-pants="${i}" aria-pressed="false"><i style="background:${p.c}" aria-hidden="true"></i><small>${esc(p.name)}</small></button>`).join('')}</div>
-        <p class="note">광주인성고 교복: 갈색 마이 · 흰 와이셔츠 · 곤색 조끼. 넥타이 색은 계열마다 달라요.</p></section>
-      <div class="c-go"><button class="pxbtn" type="button" id="cGo">${isNew ? '이 계열로 모험 시작 ▶' : '이대로 저장하기'}</button>
+        <p class="note">광주인성고 교복: 갈색 마이 · 흰 와이셔츠 · 곤색 조끼. 넥타이 색은 계열마다 달라요.</p></div></section>
+      <section class="win c-info" id="cInfo"></section>
+      <div class="c-go"><button class="pxbtn" type="button" id="cGo"></button>
         <p class="note">계열은 언제든 바꿀 수 있어요. 학과를 정해 주는 게 아니라, 계열에 맞는 스킬에 표시를 붙이고 옥상에서 그 계열 학과를 먼저 보여 줘요.</p></div></div>`;
   }
-  let charRAF = 0, charPose = { until: 0 };
+  const campIntro = () => `<h2>${ic('compass', '#ffe08a')} 진로 캠프에 온 걸 환영해요</h2>
+    <p>모닥불 둘레의 일곱 친구는 계열(직업)마다 한 명씩이에요. 눌러 보면 그 친구가 앞으로 걸어 나오고, 그 계열 이야기가 여기에 나와요.</p>
+    <p class="note">아직 잘 모르겠으면 맨 오른쪽 ‘나중에 정하기’(견습생)를 골라도 돼요.</p>`;
+  let charFit = null, charNarrow = null;
+  addEventListener('resize', () => { if (charFit) charFit(); });
   function mountChar() {
-    const d = G.cdraft, cv = $('#cStage'), HV = World.HiView(cv), g = HV.g;
-    World.fitInt(cv, Math.min(320, innerWidth - 60), Math.min(340, Math.max(150, innerHeight * (innerWidth < 640 || innerHeight < 500 ? 0.28 : 0.42))));
-    const sparks = [];
-    cancelAnimationFrame(charRAF);
-    (function loop(now) {
-      if (!cv.isConnected) return; charRAF = requestAnimationFrame(loop);
-      g.imageSmoothingEnabled = false; g.clearRect(0, 0, 64, 72);
-      // 빛기둥
-      for (let y = 0; y < 60; y++) { const w = 8 + y * 0.35, a = 0.10 + 0.05 * Math.sin(now / 300 + y / 6); g.fillStyle = `rgba(255,232,168,${a})`; g.fillRect(Math.round(32 - w), y, Math.round(w * 2), 1); }
-      // 받침대
-      g.fillStyle = '#2a2160'; g.fillRect(12, 62, 40, 6); g.fillStyle = '#4a3d86'; g.fillRect(14, 60, 36, 4); g.fillStyle = '#f0b429'; g.fillRect(14, 60, 36, 1); g.fillRect(12, 67, 40, 1);
-      const cheer = now < charPose.until, bob = !cheer && Math.floor(now / 500) % 2;
-      Sprites.draw(g, Sprites.student({ look: d.l, cls: d.c, pose: cheer ? 'cheer' : 'idle' }), 16, 12 + bob, 2);
-      if (Math.random() < 0.15) sparks.push({ x: 10 + Math.random() * 44, y: 60, t: 0 });
-      for (let i = sparks.length - 1; i >= 0; i--) { const p = sparks[i]; p.t++; p.y -= 0.6; g.fillStyle = p.t % 6 < 3 ? '#ffe08a' : '#fdf8ea'; g.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); if (p.t > 70) sparks.splice(i, 1); }
-      HV.present();
-    })(0);
+    const d = G.cdraft, cv = $('#luCv'), box = $('#luBox');
+    const narrowNow = () => innerWidth < 640 && innerHeight > innerWidth;
+    // 휴대폰(세로): 장면을 조금 더 세로로 길게, 폭은 화면에 꽉 차게(작은 그림 폭을 화면 폭에 맞춤)
+    const narrow = charNarrow = narrowNow(), W = narrow ? Math.max(136, Math.min(176, Math.round((box.clientWidth - 12) / 2.4))) : 192, H = narrow ? Math.round(W * 0.76) : 108;
+    const hint = i => {
+      const el = $('#luHint'); if (!el) return;
+      el.textContent = i >= 0 ? `${CAMP[i] ? FIELD[CAMP[i]] : '나중에 정하기'} · ${(Sprites.CLASSES[CAMP[i]] || {}).job}`
+        : d.pick ? '다른 친구를 누르면 바꿀 수 있어요' : '모닥불 둘레의 친구를 눌러 계열을 골라요';
+    };
+    const camp = World.Camp(cv, { W, H, slots: CAMP.map((c, i) => ({ cls: c, look: CAMP_LOOK[i] })), sel: d.pick ? CAMP.indexOf(d.c) : -1, onPick: i => pick(CAMP[i]), onHover: hint });
+    if (d.pick) camp.setLook(CAMP.indexOf(d.c), d.l);
+    // 가로로 긴 휴대폰: 머리줄 아래 남은 높이에 장면이 다 들어가게
+    const fit = () => camp.fit(Math.min(box.clientWidth - 12, 1100), innerHeight < 500 ? Math.max(150, innerHeight - (box.getBoundingClientRect().top + scrollY) - 20) : Math.min(innerHeight * (narrow ? 0.5 : 0.62), 640));
+    fit();
+    charFit = () => { if (!cv.isConnected) { charFit = null; return; } if (narrowNow() !== charNarrow) route(true); else fit(); };
     const paint = () => {
-      document.querySelectorAll('.cbtn').forEach(b => { const on = b.dataset.cls === d.c; b.setAttribute('aria-pressed', on); const x = b.querySelector('canvas').getContext('2d'); x.clearRect(0, 0, 8, 12); x.drawImage(Sprites.mini({ look: d.l, cls: b.dataset.cls }), 0, 0); });
+      document.querySelectorAll('.cbtn').forEach(b => {
+        const on = d.pick && b.dataset.cls === d.c; b.setAttribute('aria-pressed', on);
+        const x = b.querySelector('canvas').getContext('2d'); x.clearRect(0, 0, 8, 12); x.drawImage(Sprites.mini({ look: on ? d.l : CAMP_LOOK[CAMP.indexOf(b.dataset.cls)], cls: b.dataset.cls }), 0, 0);
+      });
+      $('#cLook').hidden = !d.pick;
       const pz = d.l >= 4 ? 4 : 0;
       document.querySelectorAll('.lbtn[data-look]').forEach(b => { b.setAttribute('aria-pressed', +b.dataset.look === d.l % 4); const x = b.querySelector('canvas').getContext('2d'); x.clearRect(0, 0, 16, 24); x.drawImage(Sprites.student({ look: +b.dataset.look + pz, cls: d.c }), 0, 0); });
       document.querySelectorAll('.pbtn').forEach(b => b.setAttribute('aria-pressed', +b.dataset.pants * 4 === pz));
-      $('#cJob').textContent = `${FIELD[d.c]} · ${(Sprites.CLASSES[d.c] || {}).job}`;
-      $('#cInfo').innerHTML = charInfo(d.c);
+      $('#cJob').textContent = d.pick ? `${FIELD[d.c]} · ${(Sprites.CLASSES[d.c] || {}).job}` : '아직 계열을 고르지 않았어요';
+      $('#cInfo').innerHTML = d.pick ? charInfo(d.c) : campIntro();
       const rc = $('#cRadar'); if (rc) World.radar(rc, fieldProfile(d.c), myProfile());
       Pixel.hydrate($('#cInfo'));
+      const go = $('#cGo'); go.disabled = !d.pick; go.textContent = !d.pick ? '먼저 계열을 골라요' : d.isNew ? '이 계열로 모험 시작 ▶' : '이대로 저장하기';
+      hint(-1);
     };
-    paint();
+    // 고르기: 앞에 나온 친구가 내 캐릭터. 모습을 아직 안 바꿨으면 그 친구 모습이 그대로 내 모습
+    const pick = c => {
+      const i = CAMP.indexOf(c); if (i < 0) return;
+      if (!d.lset && !(d.pick && d.c === c)) d.l = CAMP_LOOK[i];
+      d.c = c; d.pick = true; sfx('select'); camp.select(i, d.l); paint();
+    };
+    const setLook = l => { d.l = l; d.lset = true; sfx('select'); camp.setLook(CAMP.indexOf(d.c), d.l); paint(); };
+    paint(); Pixel.hydrate($('.charx'));
     $('.charx').onclick = e => {
       const cb = e.target.closest('[data-cls]'), lb = e.target.closest('[data-look]'), pb = e.target.closest('[data-pants]');
-      if (cb) { d.c = cb.dataset.cls; charPose.until = performance.now() + 900; sfx('select'); const r = cv.getBoundingClientRect(); World.burst(r.left + r.width / 2, r.top + r.height * 0.45); paint(); return; }
-      if (lb) { d.l = +lb.dataset.look + (d.l >= 4 ? 4 : 0); sfx('select'); paint(); return; }
-      if (pb) { d.l = d.l % 4 + +pb.dataset.pants * 4; sfx('select'); paint(); return; }
+      if (cb) { pick(cb.dataset.cls); return; }
+      if (lb && d.pick) { setLook(+lb.dataset.look + (d.l >= 4 ? 4 : 0)); return; }
+      if (pb && d.pick) { setLook(d.l % 4 + +pb.dataset.pants * 4); return; }
       const sk = e.target.closest('[data-course]'); if (sk) { openCourse(sk.dataset.sem, sk.dataset.course); return; }
-      if (e.target.closest('#cGo')) {
+      if (e.target.closest('#cGo') && d.pick) {
         const first = !G.char || !G.char.g;
-        G.char = { c: d.c, l: d.l, g: G.char ? G.char.g || 0 : 0 }; G.cdraft = null; markDirty(); hud(); sfx('levelup');
+        G.char = Object.assign({}, G.char || {}, { c: d.c, l: d.l, g: G.char ? G.char.g || 0 : 0 }); G.cdraft = null; charFit = null;   // 다른 표시(안내를 봤는지 등)는 그대로 markDirty(); hud(); sfx('levelup');
         location.hash = first ? '#/gate' : '#/floor/' + (G.floor || floorOf(G.stage));
       }
     };

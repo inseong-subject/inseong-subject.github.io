@@ -1,6 +1,6 @@
 /* 게임 세계: 캐릭터 · 정문 · 학교 지도 · 층 배치도 · 스킬 · 두루마리 · 옥상 · 효과
  * 그림은 world.js·sprites.js가 캔버스에 그린다. 여기는 배치와 움직임(steps)만. */
-canvas.px,.bld-cv,.cut-cv,.walker,.hud-face,.cbtn canvas,.lbtn canvas,#cStage,#cRadar,.fx-burst{image-rendering:pixelated;image-rendering:crisp-edges}
+canvas.px,.bld-cv,.cut-cv,.walker,.hud-face,.cbtn canvas,.lbtn canvas,#cRadar,.fx-burst{image-rendering:pixelated;image-rendering:crisp-edges}
 
 /* ───── 머리줄: 내 캐릭터(HUD) ───── */
 .tb-me{display:flex;align-items:center;gap:8px;color:var(--text)}
@@ -16,24 +16,33 @@ body.cine #tabs{display:none}
 @media (max-width:560px){.hud-exp .bar{width:56px}.hud-t small{display:none}}
 
 /* ───── 캐릭터(계열 = 직업) ───── */
-.charx{display:grid;grid-template-columns:minmax(260px,330px) minmax(250px,300px) minmax(0,1fr);grid-template-areas:"stage list info" "look look info" "go go go";gap:4px 8px;align-items:start}
-.c-stage{grid-area:stage;margin:12px 8px 26px;background:radial-gradient(circle at 50% 45%,#4a3d86 0,#2a2160 55%,#1a1230 100%);display:flex;flex-direction:column;align-items:center;padding:14px 8px 12px;--b1:var(--gold);--b2:var(--ink)}
-.c-name{display:flex;flex-direction:column;align-items:center;gap:2px;margin-top:6px;color:var(--text)}
+/* 계열 고르기: 해 질 녘 운동장 진로 캠프(장면 + 계열 단추 줄 + 이름판·모습 + 계열 설명) */
+.charx{display:grid;grid-template-columns:minmax(280px,400px) minmax(0,1fr);grid-template-areas:"lu lu" "pick pick" "me info" "go info";gap:6px 10px;align-items:start}
+.lu{grid-area:lu;justify-self:center;max-width:calc(100% - 8px);position:relative;display:flex;justify-content:center;background:#2a2160;margin:10px 4px 8px;padding:6px;--b1:var(--gold);--b2:var(--ink)}
+#luCv{display:block;touch-action:manipulation}
+.lu-t{position:absolute;top:12px;left:50%;transform:translateX(-50%);margin:0;padding:4px 14px;font-weight:400;font-size:20px;color:var(--gold-l);background:#1a1230b3;white-space:nowrap;pointer-events:none;display:flex;align-items:center;gap:6px}
+.lu-t small{font-size:14px;color:var(--muted)}
+.lu-hint{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);margin:0;padding:4px 12px;font-size:14px;color:var(--paper);background:#1a1230b3;white-space:nowrap;pointer-events:none}
+.lu-pick{grid-area:pick;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin:0 4px 6px}
+.lu-pick .cbtn{min-height:56px;padding:6px 8px;gap:8px}
+.lu-pick .cbtn::after{display:none}
+.cbtn i{font-style:normal}.cbtn .sn{display:none}
+.c-me{grid-area:me}.c-info{grid-area:info}
+.c-name{display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--text)}
 .c-name b{font-family:'Galmuri14',monospace;font-weight:400;font-size:20px;color:var(--gold-l)}
 .c-name span{font-size:14px;color:var(--muted)}
-.c-list{grid-area:list}.c-info{grid-area:info}.c-look{grid-area:look}
+.c-me .c-name{margin:0 0 6px;padding:8px 6px;background:#1a1230;box-shadow:0 0 0 3px var(--gold-d)}
+.c-me h3{display:flex;align-items:center;gap:6px}
 .c-go{grid-area:go;display:flex;flex-direction:column;align-items:center;gap:4px;margin:0 8px 16px;text-align:center}
 .c-go .pxbtn{font-size:19px;padding:12px 22px}
 .c-go .note{color:var(--navy);max-width:640px}
-.clist{display:flex;flex-direction:column;gap:10px}
 .cbtn{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;background:#152a5e;color:var(--text);border:0;padding:6px 10px;font:inherit;cursor:pointer;text-align:left;box-shadow:0 0 0 2px var(--ink)}
 .cbtn canvas{width:24px;height:36px;flex:none}
-.cbtn span{display:flex;flex-direction:column;gap:2px}
+.cbtn span{display:flex;flex-direction:column;gap:2px;min-width:0}
 .cbtn b{font-weight:400;font-size:16px}
 .cbtn small{font-size:12px;color:var(--muted)}
 .cbtn[aria-pressed="true"]{background:var(--gold);color:var(--ink);box-shadow:0 0 0 2px var(--ink),inset 0 0 0 3px var(--gold-d)}
 .cbtn[aria-pressed="true"] small{color:#5c3a10}
-.cbtn[aria-pressed="true"]::after{content:'◀';margin-left:auto;animation:blink 1s steps(2) infinite}
 .looks{display:flex;flex-wrap:wrap;gap:12px}
 .lbtn{display:flex;flex-direction:column;align-items:center;gap:4px;background:#152a5e;color:var(--text);border:0;padding:8px 10px;min-width:72px;cursor:pointer;font:inherit;box-shadow:0 0 0 2px var(--ink)}
 .lbtn canvas{width:32px;height:48px}
@@ -43,7 +52,7 @@ body.cine #tabs{display:none}
 .pbtn{flex-direction:row;min-height:44px;gap:8px}
 .pbtn i{display:block;width:18px;height:18px;box-shadow:0 0 0 2px var(--ink)}
 .pbtn small{font-size:14px}
-.c-look .note{margin:10px 0 0}
+.c-me .note{margin:10px 0 0}
 .c-info p{line-height:1.6;margin:6px 0}
 .c-info h3{margin:14px 0 6px}
 .c-radar{position:relative;width:236px;height:206px;margin:8px auto 0;background:var(--paper);box-shadow:0 0 0 3px var(--ink)}
@@ -57,23 +66,30 @@ body.cine #tabs{display:none}
 .axes li:nth-child(5){left:38px;top:136px}
 .axes li:nth-child(6){left:38px;top:72px}
 .lg1{color:#e0505a}.lg2{color:var(--gold)}
+@media (max-width:1280px){ .lu-pick .cbtn .ln{display:none} .lu-pick .cbtn .sn{display:inline} }
 @media (max-width:980px){
-  .charx{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"stage list" "info info" "look look" "go go"}
+  .charx{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"lu lu" "pick pick" "me info" "go go"}
+  .lu-pick{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 @media (max-width:640px){
-  .charx{grid-template-columns:minmax(0,1fr);grid-template-areas:"stage" "go" "list" "info" "look"}
-  .c-stage{margin:12px 6px 18px}
-  .clist{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .cbtn{gap:8px;padding:6px}
-  .cbtn b{font-size:14px}
-  .cbtn[aria-pressed="true"]::after{display:none}
+  .charx{grid-template-columns:minmax(0,1fr);grid-template-areas:"lu" "pick" "me" "info" "go"}
+  .lu{margin:8px 0 6px;padding:4px}
+  .lu-t{top:8px;font-size:16px;padding:3px 10px}
+  .lu-t small{display:none}
+  .lu-hint{bottom:8px;font-size:12px;padding:3px 8px}
+  .lu-pick{gap:6px;margin:0 0 4px}
+  .lu-pick .cbtn{flex-direction:column;justify-content:center;gap:2px;padding:4px 2px;text-align:center;min-height:62px}
+  .lu-pick .cbtn span{align-items:center}
+  .lu-pick .cbtn b{font-size:13px}
+  .lu-pick .cbtn small{font-size:11px}
+  .lu-pick .cbtn canvas{width:16px;height:24px}
   .c-go{position:sticky;bottom:0;z-index:5;background:#a9d8f3e6;margin:0 -10px;padding:10px 10px max(10px,env(safe-area-inset-bottom))}
   .c-go .note{display:none}
 }
-/* 가로로 긴 화면: 받침대·목록·정보를 한 줄에 */
+/* 가로로 긴 휴대폰: 장면을 화면 높이에 맞추고, 시작 단추는 제자리 */
 @media (orientation:landscape) and (max-height:500px) and (min-width:640px){
-  .charx{grid-template-columns:minmax(200px,260px) minmax(220px,260px) minmax(0,1fr);grid-template-areas:"stage list info" "go list info" "look look info"}
   .c-go{position:static}
+  .lu-t{top:8px;font-size:16px}
 }
 
 /* ───── 장면(정문·옥상) ───── */
