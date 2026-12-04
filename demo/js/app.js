@@ -35,7 +35,7 @@
 
   /* ───────── 상태 ───────── */
   let BOOT = null, M = null, S = null, ME = null;
-  const G = { target: null, ri: 0, stage: '2-1', readonly: false, saving: false, dirty: false, savedAt: '', goalSel: null, goalRi: null, field: '전체', q: '', char: null, joint: {}, floor: 0, at: null, move: null, walking: false, ret: null };
+  const G = { target: null, ri: 0, stage: '2-1', readonly: false, saving: false, dirty: false, savedAt: '', goalSel: null, goalRi: null, q: '', char: null, joint: {}, floor: 0, at: null, move: null, walking: false, ret: null };
   App.state = () => ({ M, S, ME, G, BOOT });
 
   /* ───────── 모자 화면(로그인·엔딩) ───────── */
@@ -566,17 +566,29 @@
   }
 
   /* ───────── 학과·노선도 ───────── */
+  // 학과 고르기: 계열별로 접어 두고, 누른 계열만 펼친다(한 번에 하나). 이름을 찾으면 맞는 학과가 있는 계열이 모두 펼쳐진다.
+  const FORDER = ['인문', '사회', '자연', '공학', '의약', '교육'];
+  const fieldsOfMajors = () => [...new Set(M.majors.map(m => m.f))].sort((a, b) => (FORDER.indexOf(a) + 1 || 99) - (FORDER.indexOf(b) + 1 || 99));
+  const qHit = m => !!G.q && m.n.includes(G.q);
   function vGoal() {
-    const fields = ['전체', ...new Set(M.majors.map(m => m.f))];
     const H = Core.hadMap(M, S);
-    const list = M.majors.filter(m => G.field === '전체' || m.f === G.field);
     const sel = G.goalSel && M.byId[G.goalSel] ? M.byId[G.goalSel] : null;
+    const my = G.char && G.char.c, tgt = G.target && M.byId[G.target];
+    if (G.gOpen === undefined) G.gOpen = sel ? sel.f : my || null;
+    const groups = fieldsOfMajors().map(fd => {
+      const ms = M.majors.filter(m => m.f === fd), fits = ms.map(m => Core.best(M, S, m, H, 'miss'));
+      const openN = fits.filter(f => !f.missing && f.tot).length, hits = ms.filter(qHit).length;
+      const isOpen = G.q ? hits > 0 : G.gOpen === fd;
+      return `<details class="fgrp" data-fgrp="${esc(fd)}" ${isOpen ? 'open' : ''} ${G.q && !hits ? 'hidden' : ''}>
+        <summary><span class="fg-n">${esc(FIELD[fd] || fd)}</span><span class="fg-tags">${my === fd ? '<i class="tg me">내 계열</i>' : ''}${tgt && tgt.f === fd ? '<i class="tg tg-t">★ 목표</i>' : ''}<small>학과 ${ms.length}개${openN ? ` · <b>열림 ${openN}</b>` : ''}</small></span></summary>
+        <div class="mgrid">${ms.map((m, i) => { const f = fits[i]; return `<button type="button" class="mt ${!f.missing && f.tot ? 'open' : ''}" data-pick="${esc(m.id)}" aria-pressed="${sel === m}" ${G.q && !qHit(m) ? 'hidden' : ''}><span class="top">${ic(m.ic, '#1a1230')}${esc(m.n)}</span><small>${G.target === m.id ? '★ 목표 · ' : ''}${!f.tot ? '' : f.missing ? `${f.missing}과목 더` : '열림!'}</small></button>`; }).join('')}</div></details>`;
+    }).join('');
     return `<div class="cols"><section class="win"><h2>${ic('target', '#ffe08a')} 학과 고르기</h2>
-      <div class="filters">${fields.map(f => `<button type="button" data-field="${esc(f)}" aria-pressed="${G.field === f}">${esc(f)}</button>`).join('')}</div>
+      <p class="note" style="margin-top:0">계열을 누르면 그 계열 학과가 펼쳐져요.</p>
       <input class="txt" type="search" id="mq" placeholder="학과 이름 찾기" value="${esc(G.q)}" aria-label="학과 이름 찾기" style="width:calc(100% - 8px)">
-      <div class="mgrid" style="margin-top:14px">${list.map(m => { const f = Core.best(M, S, m, H, 'miss'); return `<button type="button" class="mt ${!f.missing && f.tot ? 'open' : ''}" data-pick="${esc(m.id)}" aria-pressed="${sel === m}" ${G.q && !m.n.includes(G.q) ? 'hidden' : ''}><span class="top">${ic(m.ic, '#1a1230')}${esc(m.n)}</span><small>${G.target === m.id ? '★ 목표 · ' : ''}${!f.tot ? '' : f.missing ? `${f.missing}과목 더` : '열림!'}</small></button>`; }).join('') || '<p class="note">찾는 학과가 없어요.</p>'}</div>
+      <div class="fgrps">${groups}</div><p class="note" id="mqNone" ${G.q && !M.majors.some(qHit) ? '' : 'hidden'}>찾는 학과가 없어요.</p>
       <p class="note">학과 목록은 계속 늘려 가요. 권장과목은 지원 자격이 아니라 평가 참고예요.</p></section>
-      <section class="win light pxbox" id="routeBox" style="--b1:#cfc4a4">${sel ? vRoute(sel) : `<h2>${ic('route', '#24407a')} 노선도</h2><p>왼쪽에서 가고 싶은 학과를 고르면, 우리 학교 편성표에서 어떤 과목을 언제 들으면 되는지 노선도로 보여 줘요.</p>`}</section></div>`;
+      <section class="win light pxbox" id="routeBox" style="--b1:#cfc4a4">${sel ? vRoute(sel) : `<h2>${ic('route', '#24407a')} 노선도</h2><p>가고 싶은 학과를 고르면, 우리 학교 편성표에서 어떤 과목을 언제 들으면 되는지 노선도로 보여 줘요.</p>`}</section></div>`;
   }
   function vRoute(m) {
     let ri = G.goalRi != null && G.goalSel === m.id ? G.goalRi : (G.target === m.id ? G.ri : Core.best(M, S, m, null, 'miss').ri);
@@ -615,7 +627,6 @@
   }
   $('#view').addEventListener('click', e => {
     const v = $('#view');
-    const fb = e.target.closest('[data-field]'); if (fb) { G.field = fb.dataset.field; v.innerHTML = vGoal(); return; }
     const pk = e.target.closest('[data-pick]'); if (pk) {
       G.goalSel = pk.dataset.pick; G.goalRi = null; history.replaceState(null, '', '#/goal/' + encodeURIComponent(G.goalSel));
       const y = scrollY; v.innerHTML = vGoal();
@@ -650,8 +661,19 @@
   $('#view').addEventListener('input', e => {
     if (e.target.id !== 'mq') return;
     G.q = e.target.value.trim();
-    document.querySelectorAll('.mgrid .mt').forEach(b => { b.hidden = !!G.q && !(M.byId[b.dataset.pick] || {}).n.includes(G.q); });
+    document.querySelectorAll('.fgrp').forEach(d => {
+      let hits = 0;
+      d.querySelectorAll('.mt').forEach(b => { const hit = qHit(M.byId[b.dataset.pick] || { n: '' }); if (hit) hits++; b.hidden = !!G.q && !hit; });
+      d.hidden = !!G.q && !hits; d.open = G.q ? hits > 0 : G.gOpen === d.dataset.fgrp;
+    });
+    const no = $('#mqNone'); if (no) no.hidden = !G.q || M.majors.some(qHit);
   });
+  // 계열 펼치기: 하나를 펼치면 나머지는 접는다(찾는 중에는 그대로)
+  $('#view').addEventListener('toggle', e => {
+    const d = e.target; if (!d.classList || !d.classList.contains('fgrp') || G.q) return;
+    if (d.open) { G.gOpen = d.dataset.fgrp; document.querySelectorAll('.fgrp[open]').forEach(o => { if (o !== d) o.open = false; }); }
+    else if (G.gOpen === d.dataset.fgrp) G.gOpen = null;
+  }, true);
 
   function confirmRoute(m, ri) {
     const { picks, dropped } = Core.routePicks(M, S, m, ri);
@@ -829,7 +851,9 @@
       <section class="win c-list"><h2>${ic('users', '#ffe08a')} 계열 고르기 <small>= 내 직업</small></h2>
         <div class="clist">${Object.keys(FIELD).map(c => `<button type="button" class="cbtn" data-cls="${esc(c)}" aria-pressed="false"><canvas width="8" height="12" aria-hidden="true"></canvas><span><b>${esc(c ? FIELD[c] : '나중에 정하기')}</b><small>${esc((Sprites.CLASSES[c] || {}).job)}</small></span></button>`).join('')}</div></section>
       <section class="win c-info" id="cInfo"></section>
-      <section class="win c-look"><h2>${ic('mood-smile', '#ffe08a')} 모습</h2><div class="looks">${Sprites.LOOKS.map((l, i) => `<button type="button" class="lbtn" data-look="${i}" aria-pressed="false" aria-label="${esc(l.name)}"><canvas width="16" height="24" aria-hidden="true"></canvas><small>${esc(l.name)}</small></button>`).join('')}</div></section>
+      <section class="win c-look"><h2>${ic('mood-smile', '#ffe08a')} 모습</h2><div class="looks">${Sprites.LOOKS.map((l, i) => `<button type="button" class="lbtn" data-look="${i}" aria-pressed="false" aria-label="${esc(l.name)}"><canvas width="16" height="24" aria-hidden="true"></canvas><small>${esc(l.name)}</small></button>`).join('')}</div>
+        <div class="looks pants" role="group" aria-label="교복 바지 색">${Sprites.PANTS.map((p, i) => `<button type="button" class="lbtn pbtn" data-pants="${i}" aria-pressed="false"><i style="background:${p.c}" aria-hidden="true"></i><small>${esc(p.name)}</small></button>`).join('')}</div>
+        <p class="note">광주인성고 교복: 갈색 마이 · 흰 와이셔츠 · 곤색 조끼. 넥타이 색은 계열마다 달라요.</p></section>
       <div class="c-go"><button class="pxbtn" type="button" id="cGo">${isNew ? '이 계열로 모험 시작 ▶' : '이대로 저장하기'}</button>
         <p class="note">계열은 언제든 바꿀 수 있어요. 학과를 정해 주는 게 아니라, 계열에 맞는 스킬에 표시를 붙이고 옥상에서 그 계열 학과를 먼저 보여 줘요.</p></div></div>`;
   }
@@ -853,7 +877,9 @@
     })(0);
     const paint = () => {
       document.querySelectorAll('.cbtn').forEach(b => { const on = b.dataset.cls === d.c; b.setAttribute('aria-pressed', on); const x = b.querySelector('canvas').getContext('2d'); x.clearRect(0, 0, 8, 12); x.drawImage(Sprites.mini({ look: d.l, cls: b.dataset.cls }), 0, 0); });
-      document.querySelectorAll('.lbtn').forEach(b => { b.setAttribute('aria-pressed', +b.dataset.look === d.l); const x = b.querySelector('canvas').getContext('2d'); x.clearRect(0, 0, 16, 24); x.drawImage(Sprites.student({ look: +b.dataset.look, cls: d.c }), 0, 0); });
+      const pz = d.l >= 4 ? 4 : 0;
+      document.querySelectorAll('.lbtn[data-look]').forEach(b => { b.setAttribute('aria-pressed', +b.dataset.look === d.l % 4); const x = b.querySelector('canvas').getContext('2d'); x.clearRect(0, 0, 16, 24); x.drawImage(Sprites.student({ look: +b.dataset.look + pz, cls: d.c }), 0, 0); });
+      document.querySelectorAll('.pbtn').forEach(b => b.setAttribute('aria-pressed', +b.dataset.pants * 4 === pz));
       $('#cJob').textContent = `${FIELD[d.c]} · ${(Sprites.CLASSES[d.c] || {}).job}`;
       $('#cInfo').innerHTML = charInfo(d.c);
       const rc = $('#cRadar'); if (rc) World.radar(rc, fieldProfile(d.c), myProfile());
@@ -861,9 +887,10 @@
     };
     paint();
     $('.charx').onclick = e => {
-      const cb = e.target.closest('[data-cls]'), lb = e.target.closest('[data-look]');
+      const cb = e.target.closest('[data-cls]'), lb = e.target.closest('[data-look]'), pb = e.target.closest('[data-pants]');
       if (cb) { d.c = cb.dataset.cls; charPose.until = performance.now() + 900; sfx('select'); const r = cv.getBoundingClientRect(); World.burst(r.left + r.width / 2, r.top + r.height * 0.45); paint(); return; }
-      if (lb) { d.l = +lb.dataset.look; sfx('select'); paint(); return; }
+      if (lb) { d.l = +lb.dataset.look + (d.l >= 4 ? 4 : 0); sfx('select'); paint(); return; }
+      if (pb) { d.l = d.l % 4 + +pb.dataset.pants * 4; sfx('select'); paint(); return; }
       const sk = e.target.closest('[data-course]'); if (sk) { openCourse(sk.dataset.sem, sk.dataset.course); return; }
       if (e.target.closest('#cGo')) {
         const first = !G.char || !G.char.g;
@@ -1024,7 +1051,6 @@
     if (n === 5) {
       R['도서실'] = { kind: 'link', href: '#/credits', label: '도서실', sub: '모험 기록 · 학점표' };
       R['다목적교실'] = { kind: 'link', href: '#/goal', label: '다목적교실', sub: '전직 준비 · 노선도' };
-      R['컴퓨터실'] = { kind: 'link', href: '#/char', label: '컴퓨터실', sub: '캐릭터 · 능력치' };
     }
     return R;
   }

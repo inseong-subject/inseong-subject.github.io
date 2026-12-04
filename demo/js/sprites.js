@@ -1,4 +1,4 @@
-/* 캐릭터 도트 그림(코드로 그림, 그림 파일 없음): 학생(모습 4가지 × 계열 옷 7가지), 교장선생님.
+/* 캐릭터 도트 그림(코드로 그림, 그림 파일 없음): 학생(머리 4가지 × 바지 2가지, 광주인성고 교복 + 계열 넥타이·소품), 교장선생님.
  * 크게 16×24칸, 작게(건물 지도 위) 8×12칸. 앞·옆·뒤 + 걷기 4장면, 인사, 만세. */
 (function () {
   'use strict';
@@ -10,15 +10,19 @@
     { name: '묶은 머리', h: '#5b3a22', H: '#8a5c38', st: 'tail' },
     { name: '곱슬머리', h: '#2d2220', H: '#5a463c', st: 'curly' },
   ];
-  // 계열 = 직업(클래스). 옷 색 a/A(그늘), b(덧댐), x(문양), p(바지), 들고 있는 것, 머리에 쓰는 것, 가슴 무늬
+  // 교복: 갈색 마이 + 흰 와이셔츠 + 곤색 조끼 + 남색/갈색 긴바지. look 0~3 = 머리, 4~7 = 같은 머리 + 갈색 바지
+  const UNI = { a: '#7a4a2c', A: '#57331e', b: '#f4f2ea', v: '#26335a', btn: '#e8d9a0' };
+  const PANTS = [{ name: '남색 바지', c: '#2a3352' }, { name: '갈색 바지', c: '#8a5f3c' }];
+  const lookOf = n => { n = +n || 0; return { P: LOOKS[n % 4] || LOOKS[0], pants: PANTS[n >= 4 ? 1 : 0].c }; };
+  // 계열 = 직업(클래스). 옷 색 a/A(그늘), b(덧댐), x(문양), p(바지), t(교복 넥타이 색), 들고 있는 것, 머리에 쓰는 것
   const CLASSES = {
-    인문: { job: '현자', a: '#6a4fb3', A: '#4b357f', b: '#f0c04a', x: '#f0c04a', p: '#33285a', item: 'book', head: 'cap', chest: 'emblem', ic: 'book' },
-    사회: { job: '전략가', a: '#2b3f7a', A: '#1c2a55', b: '#f4f2ea', x: '#d9534a', p: '#1c2a55', item: 'case', head: '', chest: 'tie', ic: 'scale' },
-    자연: { job: '탐구자', a: '#3f8f4f', A: '#2b6a39', b: '#e3cf92', x: '#b6ec8a', p: '#6b5a3a', item: 'flask', head: 'safari', chest: 'vest', ic: 'leaf' },
-    공학: { job: '발명가', a: '#e07a2e', A: '#ad5718', b: '#8a8f98', x: '#ffd166', p: '#4a4f5a', item: 'wrench', head: 'goggles', chest: 'straps', ic: 'robot' },
-    의약: { job: '치유사', a: '#f2f4f7', A: '#c3ccd8', b: '#2fa39a', x: '#2fa39a', p: '#2c5f6b', item: 'staff', head: '', chest: 'coat', ic: 'stethoscope' },
-    교육: { job: '스승', a: '#d9a83a', A: '#a57a20', b: '#7a4f36', x: '#fdf8ea', p: '#4a3a2a', item: 'pointer', head: 'glasses', chest: 'emblem', ic: 'school' },
-    '': { job: '견습생', a: '#24407a', A: '#172d58', b: '#f4f2ea', x: '#f0b429', p: '#2a2f45', item: '', head: '', chest: 'tie', ic: 'compass' },
+    인문: { job: '현자', t: '#6a4fb3', a: '#6a4fb3', A: '#4b357f', b: '#f0c04a', x: '#f0c04a', p: '#33285a', item: 'book', head: 'cap', chest: 'emblem', ic: 'book' },
+    사회: { job: '전략가', t: '#d9534a', a: '#2b3f7a', A: '#1c2a55', b: '#f4f2ea', x: '#d9534a', p: '#1c2a55', item: 'case', head: '', chest: 'tie', ic: 'scale' },
+    자연: { job: '탐구자', t: '#3f8f4f', a: '#3f8f4f', A: '#2b6a39', b: '#e3cf92', x: '#b6ec8a', p: '#6b5a3a', item: 'flask', head: 'safari', chest: 'vest', ic: 'leaf' },
+    공학: { job: '발명가', t: '#e07a2e', a: '#e07a2e', A: '#ad5718', b: '#8a8f98', x: '#ffd166', p: '#4a4f5a', item: 'wrench', head: 'goggles', chest: 'straps', ic: 'robot' },
+    의약: { job: '치유사', t: '#2fa39a', a: '#f2f4f7', A: '#c3ccd8', b: '#2fa39a', x: '#2fa39a', p: '#2c5f6b', item: 'staff', head: '', chest: 'coat', ic: 'stethoscope' },
+    교육: { job: '스승', t: '#d9a83a', a: '#d9a83a', A: '#a57a20', b: '#7a4f36', x: '#fdf8ea', p: '#4a3a2a', item: 'pointer', head: 'glasses', chest: 'emblem', ic: 'school' },
+    '': { job: '견습생', t: '#a8413a', a: '#24407a', A: '#172d58', b: '#f4f2ea', x: '#f0b429', p: '#2a2f45', item: '', head: '', chest: 'tie', ic: 'compass' },
   };
 
   function grid(w, h) {
@@ -110,7 +114,8 @@
       for (let r = 13; r <= 17; r++) { put(4, r, O); rect(5, r, 10, r, a); put(11, r, O); }
       rect(5, 18, 10, 18, A); put(4, 18, O); put(11, 18, O);
       if (C.chest === 'coat') { rect(9, 12, 10, 16, b); }
-      if (C.chest === 'tie') { put(10, 13, x); put(10, 14, x); }
+      if (C.chest === 'tie' || C.chest === 'uniform') { put(10, 13, x); put(10, 14, x); }
+      if (C.chest === 'uniform') { put(10, 15, UNI.v); put(10, 16, UNI.v); }
       // 팔: 걸을 때 앞뒤로
       const sw = walk ? [0, 2, 0, -2][f] : 0;
       for (let r = 13; r <= 16; r++) rect(7, r, 8, r, A);
@@ -144,10 +149,10 @@
     } else {
       put(1, 17, O); rect(2, 17, 3, 17, s); rect(12, 17, 13, 17, s); put(14, 17, O); rect(2, 18, 3, 18, O); rect(12, 18, 13, 18, O);
     }
-    rect(4, 17, 11, 17, b); put(3, 17, up ? O : null); put(12, 17, up ? O : null);
+    rect(4, 17, 11, 17, C.hem || b); put(3, 17, up ? O : null); put(12, 17, up ? O : null);
     put(3, 18, O); rect(4, 18, 11, 18, A); put(12, 18, O);
     if (dir === 'front') chest(g, C);
-    if (dir === 'back') { rect(5, 13, 10, 17, '#7a4f36'); rect(5, 13, 10, 13, '#5c3a26'); rect(6, 15, 9, 15, '#9a6a4a'); put(4, 13, '#5c3a26'); put(11, 13, '#5c3a26'); }
+    if (dir === 'back') { const bg = C.chest === 'uniform' ? ['#2b3550', '#1d2438', '#4a5880'] : ['#7a4f36', '#5c3a26', '#9a6a4a']; rect(5, 13, 10, 17, bg[0]); rect(5, 13, 10, 13, bg[1]); rect(6, 15, 9, 15, bg[2]); put(4, 13, bg[1]); put(11, 13, bg[1]); }
     // 다리(걷기: 한쪽씩 들기)
     const lift = walk ? [0, 1, 0, 2][f] : 0;
     const leg = (x0, up1) => {
@@ -159,6 +164,12 @@
   }
   function chest(g, C) {
     const { put, rect } = g;
+    if (C.chest === 'uniform') {   // 마이 깃 사이로 흰 셔츠·넥타이·곤색 조끼, 왼가슴 학교 배지, 단추
+      rect(6, 13, 9, 13, C.b); rect(7, 13, 8, 13, C.x); put(5, 13, C.A); put(10, 13, C.A);
+      put(6, 14, C.A); rect(7, 14, 8, 14, C.x); put(9, 14, C.A);
+      put(6, 15, UNI.v); rect(7, 15, 8, 15, C.x); put(9, 15, UNI.v); rect(7, 16, 8, 16, UNI.v); put(7, 16, C.x);
+      put(10, 14, UNI.btn); put(6, 16, C.A); put(9, 16, C.A); put(9, 17, UNI.btn);
+    }
     if (C.chest === 'emblem') { rect(7, 14, 8, 15, C.x); put(6, 13, C.b); put(9, 13, C.b); }
     if (C.chest === 'tie') { rect(6, 13, 9, 13, C.b); rect(7, 13, 8, 16, C.x); put(7, 13, C.b); put(6, 14, C.b); put(9, 14, C.b); }
     if (C.chest === 'vest') { rect(5, 13, 5, 16, C.b); rect(10, 13, 10, 16, C.b); put(7, 15, C.x); put(8, 14, C.x); }
@@ -182,9 +193,10 @@
   function student(o) {
     const key = JSON.stringify([o.look, o.cls, o.dir, o.pose, o.f]);
     if (CACHE.has(key)) return CACHE.get(key);
-    const P = LOOKS[o.look || 0] || LOOKS[0], C = CLASSES[o.cls] || CLASSES[''], dir = o.dir || 'front', pose = o.pose || 'idle', f = o.f || 0;
+    const L = lookOf(o.look), P = L.P, C = CLASSES[o.cls] || CLASSES[''], dir = o.dir || 'front', pose = o.pose || 'idle', f = o.f || 0;
+    const U = Object.assign({}, C, { a: UNI.a, A: UNI.A, b: UNI.b, x: C.t, p: L.pants, hem: UNI.a, chest: 'uniform' });
     const g = grid(16, 24);
-    body(g, C, f, dir, pose);
+    body(g, U, f, dir, pose);
     const hy = pose === 'bow' ? 2 : 0;
     head(g, P, hy, dir, pose === 'bow' || pose === 'cheer' ? (pose === 'cheer' ? 'cheer' : 'happy') : '');
     if (dir !== 'back') headwear(g, C, hy, dir);
@@ -221,13 +233,14 @@
   /* ───── 작은 학생(건물 지도 위) 8×12 ───── */
   function mini(o) {
     const key = 'M' + JSON.stringify([o.look, o.cls, o.dir, o.f]); if (CACHE.has(key)) return CACHE.get(key);
-    const P = LOOKS[o.look || 0] || LOOKS[0], C = CLASSES[o.cls] || CLASSES[''], g = grid(8, 12), { put, rect } = g, f = o.f || 0;
+    const L = lookOf(o.look), P = L.P, C0 = CLASSES[o.cls] || CLASSES[''], g = grid(8, 12), { put, rect } = g, f = o.f || 0;
+    const C = { a: UNI.a, x: C0.t, p: L.pants };
     rect(2, 0, 5, 0, O); rect(1, 1, 6, 1, P.h); put(0, 1, O); put(7, 1, O);
     for (let r = 2; r <= 4; r++) { put(0, r, O); rect(1, r, 6, r, o.dir === 'back' ? P.h : SKIN.s); put(7, r, O); }
     if (o.dir !== 'back') { rect(1, 2, 6, 2, P.h); put(2, 3, O); put(5, 3, O); }
     rect(1, 5, 6, 5, O);
     for (let r = 6; r <= 8; r++) { put(0, r, O); rect(1, r, 6, r, C.a); put(7, r, O); }
-    if (o.dir === 'back') { rect(2, 6, 5, 8, '#7a4f36'); } else put(3, 7, C.x);
+    if (o.dir === 'back') { rect(2, 6, 5, 8, '#2b3550'); } else { rect(3, 6, 4, 6, UNI.b); put(3, 7, C.x); put(4, 7, C.x); put(3, 8, UNI.v); put(4, 8, UNI.v); }
     const l = f % 2 ? 1 : 0;
     rect(1, 9, 2, 10 - l, C.p); rect(5, 9, 6, 10 - (f === 3 ? 1 : 0), C.p); rect(1, 11 - l, 2, 11 - l, O); rect(5, 11 - (f === 3 ? 1 : 0), 6, 11 - (f === 3 ? 1 : 0), O);
     put(0, 9, O); put(3, 9, O); put(4, 9, O); put(7, 9, O);
@@ -241,5 +254,5 @@
     ctx.save(); ctx.translate(Math.round(x) + cv.width * k, Math.round(y)); ctx.scale(-1, 1); ctx.drawImage(cv, 0, 0, cv.width * k, cv.height * k); ctx.restore();
   }
 
-  window.Sprites = { LOOKS, CLASSES, student, principal, mini, draw };
+  window.Sprites = { LOOKS, PANTS, CLASSES, student, principal, mini, draw };
 })();

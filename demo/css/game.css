@@ -39,6 +39,11 @@ body.cine #tabs{display:none}
 .lbtn canvas{width:32px;height:48px}
 .lbtn small{font-size:12px}
 .lbtn[aria-pressed="true"]{background:var(--gold);color:var(--ink)}
+.looks.pants{margin-top:12px}
+.pbtn{flex-direction:row;min-height:44px;gap:8px}
+.pbtn i{display:block;width:18px;height:18px;box-shadow:0 0 0 2px var(--ink)}
+.pbtn small{font-size:14px}
+.c-look .note{margin:10px 0 0}
 .c-info p{line-height:1.6;margin:6px 0}
 .c-info h3{margin:14px 0 6px}
 .c-radar{position:relative;width:236px;height:206px;margin:8px auto 0;background:var(--paper);box-shadow:0 0 0 3px var(--ink)}
