@@ -154,7 +154,7 @@
   /* ───────── 로그인 ───────── */
   async function loginFlow(g, { fast = false } = {}) {
     showScreen('hat'); $('#banner').hidden = true; $('#result').hidden = true; scene.clear();
-    $('#hatFoot').innerHTML = `<span>${API.DEMO ? '체험 모드 — 학번 <b>10101</b> · 코드 <b>123456</b> (2학년 2학기 변경 체험: <b>20101</b>)' : '학번과 쪽지의 비밀 코드로 들어와요'}</span><button class="link" type="button" id="toStaff">선생님이신가요? 교사 코드로 들어가기</button>`;
+    $('#hatFoot').innerHTML = `<span>${API.DEMO ? '체험 모드(들어올 때마다 처음부터) — 학번 <b>10101</b> · 코드 <b>123456</b> (2학년 2학기 변경 체험: <b>20101</b>)' : '학번과 쪽지의 비밀 코드로 들어와요'}</span><button class="link" type="button" id="toStaff">선생님이신가요? 교사 코드로 들어가기</button>`;
     $('#toStaff').onclick = () => { location.hash = '#/staff'; };
     setMode('sleep');
     if (!BOOT) {

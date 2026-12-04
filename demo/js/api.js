@@ -70,11 +70,14 @@
         tokens.student = r.학번;
         const s = await fakeSubs();
         const change = r.학년 === 2;                        // 2학년 체험학생 = 2학년 2학기부터 다시 고르는 회차
-        const subs = s.subs[r.학번] || [];
         const round = change ? '2학년 2학기 변경' : st.회차;
+        // 체험 모드는 점검용이라 들어올 때마다 처음부터(캐릭터 만들기 → 정문 → 2층): 이 학생이 체험하며 남긴 저장을 지우고
+        // 지난 제출(가짜 반 친구 것 포함)은 학생 화면에 넘기지 않는다. 제출 기록은 교사 화면 체험용으로 그대로 둔다.
+        // 2학년 변경 체험의 '지난번에 낸 것'(prev)은 그 회차가 시작하는 모습이라 그대로 넘긴다.
+        delete s.prog[r.학번]; save(s); LS.del(`iq-prog-${r.학번}-${round || ''}`);
         const taken = change ? { '2-1': ['문학', '대수', '영어Ⅰ', '스포츠 생활1', '물리학', '화학', '생명과학', '사회와 문화', '정보', '논리와 사고', '인간과 철학'] } : {};
         return { ok: true, token: 'demo', me: { 학번: r.학번, 이름: r.이름, 학년: r.학년, 반: r.반, 번호: r.번호, 입학년도: change ? 2026 : r.입학년도 },
-          progress: (s.prog[r.학번] || {})[round] || null, last: subs.filter(x => x.회차 === round).pop() || null,
+          progress: null, last: null,
           prev: change ? { 회차: '1차 선택', sems: { '2-1': taken['2-1'].slice(4), '2-2': ['물질과 에너지', '세포와 물질대사', '기하', '역학과 에너지', '데이터 과학', '인간과 심리', '논술'], '3-1': ['화학 반응의 세계', '생물의 유전', '미적분Ⅱ', '전자기와 양자', '경제', '심화 영어'] } } : null,
           taken, round, openFrom: change ? '2-2' : '2-1', open: true, settings: st };
       }
