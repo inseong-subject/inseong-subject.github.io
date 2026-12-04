@@ -101,7 +101,11 @@
     }
     if (C.head === 'glasses') {
       if (dir === 'side') { rect(9, y(5), 11, y(5), O); put(11, y(6), O); put(11, y(7), O); rect(9, y(8), 11, y(8), O); }
-      else { [[3, 6], [3, 7], [7, 6], [7, 7], [8, 6], [8, 7], [12, 6], [12, 7]].forEach(([a, b]) => put(a, y(b), O)); rect(3, y(5), 7, y(5), O); rect(8, y(5), 12, y(5), O); rect(4, y(8), 6, y(8), O); rect(9, y(8), 11, y(8), O); put(6, y(6), '#dff0fa'); put(11, y(6), '#dff0fa'); }
+      else {   // 안경알 안은 한 색 + 눈동자 점 하나(매끄럽게 다듬어도 X자로 번지지 않게)
+        const F = '#7a5236';   // 갈색 안경테
+        [[3, 6], [3, 7], [7, 6], [7, 7], [8, 6], [8, 7], [12, 6], [12, 7]].forEach(([a, b]) => put(a, y(b), F)); rect(3, y(5), 7, y(5), F); rect(8, y(5), 12, y(5), F); rect(4, y(8), 6, y(8), F); rect(9, y(8), 11, y(8), F);
+        rect(4, y(6), 6, y(7), '#e6f2f8'); rect(9, y(6), 11, y(7), '#e6f2f8'); put(5, y(7), O); put(10, y(7), O);
+      }
     }
   }
 
@@ -217,7 +221,9 @@
     rect(5, y(3), 10, y(3), SKIN.s); rect(4, y(4), 11, y(4), SKIN.s); put(5, y(5), SKIN.s); put(6, y(5), SKIN.s); put(9, y(5), SKIN.s); put(10, y(5), SKIN.s); put(7, y(5), SKIN.s);
     rect(5, y(2), 10, y(2), '#c9ccd3');
     // 안경
-    const GL = '#5d636d'; [[3, 6], [7, 6], [8, 6], [12, 6], [3, 7], [7, 7], [12, 7], [8, 7]].forEach(([a, b]) => put(a, y(b), GL)); rect(4, y(5), 6, y(5), GL); rect(9, y(5), 11, y(5), GL); rect(4, y(8), 6, y(8), GL); rect(9, y(8), 11, y(8), GL); put(4, y(6), '#dff0fa'); put(9, y(6), '#dff0fa');
+    const GL = '#5d636d'; [[3, 6], [7, 6], [8, 6], [12, 6], [3, 7], [7, 7], [12, 7], [8, 7]].forEach(([a, b]) => put(a, y(b), GL)); rect(4, y(5), 6, y(5), GL); rect(9, y(5), 11, y(5), GL); rect(4, y(8), 6, y(8), GL); rect(9, y(8), 11, y(8), GL);
+    rect(4, y(6), 6, y(7), '#e6f2f8'); rect(9, y(6), 11, y(7), '#e6f2f8');   // 안경알 안은 한 색
+    if (pose === 'bow') { rect(4, y(7), 6, y(7), O); rect(9, y(7), 11, y(7), O); } else { put(5, y(7), O); put(10, y(7), O); }   // 눈(인사할 땐 감은 눈)
     rect(4, y(4), 6, y(4), '#c9ccd3'); rect(9, y(4), 11, y(4), '#c9ccd3');   // 은색 눈썹
     put(4, y(8), '#e8a08f'); put(11, y(8), '#e8a08f');
     if (pose === 'wave') { // 오른손 흔들기
@@ -227,6 +233,34 @@
       rect(13, 6 + up, 14, 7 + up, SKIN.s); rect(13, 5 + up, 14, 5 + up, O); put(12, 6 + up, O); put(15, 6 + up, O);
       rect(12, 14, 13, 18, null); put(12, 14, O); put(12, 15, O); put(12, 16, O); put(12, 17, O); put(12, 18, O);
     }
+    const cv = g.canvas(); CACHE.set(key, cv); return cv;
+  }
+
+  /* ───── 작은 길잡이 모자(옥상 장면용) 20×23: 큰 모자(48칸)를 줄이면 얼굴이 뭉개져서 따로 그림 ───── */
+  function hatMini(face = 'idle') {
+    const key = 'H' + face; if (CACHE.has(key)) return CACHE.get(key);
+    const g = grid(20, 23), { put, rect } = g, N = '#4a3d86', L = '#62559f', D = '#30275f', B = '#56499e', Gd = '#f0b429', Yl = '#ffe08a', W = '#ffffff', S = '#fffbea';
+    const y = n => n + 5;   // 얼굴·띠·챙은 아래로 5칸(위 5칸은 휘어진 끝)
+    // 원뿔: 얼굴 부분은 넓고, 위로 가며 좁아지면서 끝이 오른쪽으로 휘어짐
+    const span = r => { if (r >= 9) { const hw = 4.2 + (r - 9) * 0.25; return [Math.round(9.5 - hw), Math.round(9.5 + hw)]; } const t = (9 - r) / 9, cx = 9.5 + t * t * 7, hw = 4.2 * (1 - t) + 0.5; return [Math.round(cx - hw), Math.round(cx + hw)]; };
+    for (let r = 1; r <= 18; r++) { const [a, b] = span(r); rect(a, r, b, r, N); put(a, r, O); put(b, r, O); if (b - a > 3) put(a + 1, r, L); }
+    { const [a, b] = span(1); rect(a, 0, b, 0, O); }
+    put(17, 1, Yl);   // 끝의 반짝이
+    // 금색 띠
+    rect(4, y(11), 15, y(12), Gd); rect(4, y(11), 15, y(11), Yl); put(3, y(11), O); put(16, y(11), O); put(3, y(12), O); put(16, y(12), O); put(9, y(12), S); put(10, y(12), S);
+    // 챙(납작한 타원)
+    rect(2, y(13), 17, y(13), O); rect(1, y(14), 18, y(15), B); put(0, y(14), O); put(19, y(14), O); put(0, y(15), O); put(19, y(15), O); rect(2, y(14), 17, y(14), L); rect(1, y(16), 18, y(16), O); rect(3, y(15), 16, y(15), D);
+    // 얼굴: 흰 심술 눈썹 + 눈 + 입
+    const eyes = { idle: 'lid', announce: 'wide', think: 'think', happy: 'closed' }[face] || 'lid';
+    rect(6, y(5), 7, y(5), W); rect(12, y(5), 13, y(5), W); put(8, y(6), W); put(11, y(6), W);
+    if (eyes === 'wide') { rect(6, y(7), 7, y(8), W); rect(12, y(7), 13, y(8), W); put(7, y(8), O); put(13, y(8), O); put(6, y(7), O); put(12, y(7), O); }
+    else if (eyes === 'closed') { put(5, y(8), O); put(6, y(7), O); put(7, y(8), O); put(12, y(8), O); put(13, y(7), O); put(14, y(8), O); }
+    else if (eyes === 'think') { rect(6, y(7), 7, y(7), O); rect(6, y(8), 7, y(8), W); put(7, y(8), O); rect(12, y(8), 13, y(8), O); }
+    else { rect(6, y(7), 7, y(7), O); rect(6, y(8), 7, y(8), W); put(7, y(8), O); rect(12, y(7), 13, y(7), O); rect(12, y(8), 13, y(8), W); put(13, y(8), O); }
+    if (face === 'announce') { rect(9, y(9), 10, y(9), O); rect(9, y(10), 10, y(10), '#5c1f3d'); }
+    else if (face === 'happy') { put(8, y(9), O); rect(9, y(10), 10, y(10), O); put(11, y(9), O); }
+    else if (face === 'think') { rect(9, y(10), 10, y(10), O); }
+    else { put(8, y(10), O); rect(9, y(9), 10, y(9), O); put(11, y(10), O); }
     const cv = g.canvas(); CACHE.set(key, cv); return cv;
   }
 
@@ -254,5 +288,5 @@
     ctx.save(); ctx.translate(Math.round(x) + cv.width * k, Math.round(y)); ctx.scale(-1, 1); ctx.drawImage(cv, 0, 0, cv.width * k, cv.height * k); ctx.restore();
   }
 
-  window.Sprites = { LOOKS, PANTS, CLASSES, student, principal, mini, draw };
+  window.Sprites = { LOOKS, PANTS, CLASSES, student, principal, mini, hatMini, draw };
 })();

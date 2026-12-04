@@ -17,8 +17,37 @@
   const sleep = ms => new Promise(r => setTimeout(r, RM ? Math.min(ms, 60) : ms));
   // 캔버스를 기기 화소 정수배로 키우기
   function fitInt(cv, maxW, maxH) {
-    const dpr = devicePixelRatio || 1, s = Math.max(1, Math.floor(Math.min(maxW / cv.width, maxH / cv.height) * dpr));
-    cv.style.width = cv.width * s / dpr + 'px'; cv.style.height = cv.height * s / dpr + 'px'; return s / dpr;
+    const lw = cv.__lw || cv.width, lh = cv.__lh || cv.height;   // 매끄럽게 다듬은 캔버스(HiView)는 원래 크기로 계산
+    const dpr = devicePixelRatio || 1, s = Math.max(1, Math.floor(Math.min(maxW / lw, maxH / lh) * dpr));
+    cv.style.width = lw * s / dpr + 'px'; cv.style.height = lh * s / dpr + 'px';
+    if (cv.__lw) cv.style.imageRendering = s % HI === 0 ? '' : 'auto';   // 다듬은 점 하나가 화면 점 몇 개로 딱 나뉘지 않으면 부드럽게 늘림
+    return s / dpr;
+  }
+  /* 도트 점 1/4(선생님이 고른 ③): 그림은 지금처럼 작은 캔버스에 그리고, 화면에 낼 때만 Scale2x를 두 번 해서
+   * 점을 4배 잘게 나누며 계단 같은 가장자리를 매끄럽게 잇는다. 그림 코드는 그대로 둔다. */
+  const HI = 4;
+  function scale2x(s, w, h, o) {
+    const W2 = w * 2;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, E = s[i], B = y ? s[i - w] : E, H = y < h - 1 ? s[i + w] : E, D = x ? s[i - 1] : E, F = x < w - 1 ? s[i + 1] : E;
+      let e0 = E, e1 = E, e2 = E, e3 = E;
+      if (B !== H && D !== F) { if (D === B) e0 = D; if (B === F) e1 = F; if (D === H) e2 = D; if (H === F) e3 = F; }
+      const j = y * 2 * W2 + x * 2; o[j] = e0; o[j + 1] = e1; o[j + W2] = e2; o[j + W2 + 1] = e3;
+    }
+    return o;
+  }
+  // cv: 화면에 보이는 캔버스(처음 width·height = 그림 크기). 돌려주는 g에 그리고 present()로 내보낸다.
+  function HiView(cv) {
+    const lw = cv.width, lh = cv.height, lc = document.createElement('canvas'); lc.width = lw; lc.height = lh;
+    cv.width = lw * HI; cv.height = lh * HI; cv.__lw = lw; cv.__lh = lh;
+    const g = lc.getContext('2d', { willReadFrequently: true }), vg = cv.getContext('2d'), img = vg.createImageData(lw * HI, lh * HI), out = new Uint32Array(img.data.buffer);
+    const mid = new Uint32Array(lw * lh * 4), prev = new Uint32Array(lw * lh); let first = true;
+    g.imageSmoothingEnabled = false;
+    return { g, present() {
+      const cur = new Uint32Array(g.getImageData(0, 0, lw, lh).data.buffer);
+      if (!first) { let same = true; for (let i = 0; i < cur.length; i++) if (cur[i] !== prev[i]) { same = false; break; } if (same) return; }   // 그림이 그대로면 다시 다듬지 않음
+      first = false; prev.set(cur); scale2x(scale2x(cur, lw, lh, mid), lw * 2, lh * 2, out); vg.putImageData(img, 0, 0);
+    } };
   }
   function sky(p, w, h, cols, band) {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = Math.min(cols.length - 1, y / band); let i = Math.floor(v); if (v - i > BAYER[y & 3][x & 3] / 16) i++; p.put(x, y, cols[Math.min(cols.length - 1, i)]); }
@@ -115,7 +144,7 @@
   function Building(holder) {
     const cv = document.createElement('canvas'); cv.width = BW; cv.height = BH; cv.className = 'bld-cv';
     holder.appendChild(cv);
-    const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+    const HV = HiView(cv), g = HV.g;
     const SH = shell(), FA = [null], IN = [null];
     for (let n = 1; n <= 5; n++) { FA.push(facade(n)); IN.push(interior(n)); }
     const RT = roofTop();
@@ -138,6 +167,7 @@
       if (st.active >= 1 && st.active <= 5) { const y = fTop(st.active); g.fillStyle = '#f0b429'; g.fillRect(7, y - 1, 146, 1); g.fillRect(7, y + 16, 146, 1); g.fillRect(7, y, 1, 16); g.fillRect(152, y, 1, 16); }
       if (st.active === 6) { g.fillStyle = '#f0b429'; g.fillRect(7, 14, 146, 1); g.fillRect(7, 20, 146, 1); }
       if (st.me) { const fr = st.walking ? Math.floor(now / 140) % 4 : 0; Sprites.draw(g, Sprites.mini(Object.assign({}, st.me, { dir: st.dir, f: fr })), st.x, st.y); }
+      HV.present();
       return moving || st.walking;
     }
     function loop(now) { raf = 0; if (!cv.isConnected) return; const more = render(now); if (more) raf = requestAnimationFrame(loop); }
@@ -204,10 +234,30 @@
     const fr = [[-6, -4], [-5, -8], [-2, -10], [2, -10], [5, -8], [6, -4], [0, -11]];
     for (const [dx, dy] of fr) for (let k = 1; k <= 6; k++) { const x = cx + Math.round(dx * s * k / 6), y = base - ph - 2 + Math.round(dy * s * k / 6); p.put(x, y, '#3f7a3a'); if (k > 2) p.put(x + (dx > 0 ? 1 : -1), y + 1, '#5e9a46'); }
   }
-  const LION = ['..........AAAA..', '.........AMMMMA.', '........AMMLLLMA', '........AMLELLLN', '.LLLLLLLAMLLLLDO', 'LLLLLLLLLMMLLLDD', 'LLLLLLLLLLMLLLL.', 'SLLLLLLLLLLLLLS.', '.SSLL..SSLL.SLL.'];
-  const LIONC = { A: '#a39a86', M: '#d8d0bc', L: '#ebe6d8', S: '#bdb5a2', E: '#4a3a30', N: '#8f887a', D: '#6a3a30', O: '#b0604a' };
-  function lion(p, x, y, faceRight) {        // 돌 사자(엎드린 모습, 입 벌림)
-    LION.forEach((r, dy) => [...r].forEach((ch, dx) => { if (ch !== '.') p.put(faceRight ? x + dx : x + 15 - dx, y + dy, LIONC[ch]); }));
+  // 돌 사자(해태): 받침대 위에 엎드려 얼굴은 앞을 봄. 곱슬 갈기 + 부릅뜬 눈 + 송곳니 보이는 벌린 입. 20×15칸
+  function lion(p, x, y, headRight) {
+    const C = { O: '#6e685c', M: '#d2c9b2', m: '#a59c86', k: '#7f7868', L: '#efebdf', S: '#c4bcaa', E: '#2f2822', N: '#7a7264', T: '#7a3a30', W: '#fffbea' };
+    const P = (dx, dy, c) => p.put(headRight ? x + dx : x + 19 - dx, y + dy, C[c]);
+    // 몸통(엎드림) + 꼬리
+    for (let dy = 6; dy <= 13; dy++) for (let dx = 1; dx <= 12; dx++) { const ex = (dx - 6.5) / 6, ey = (dy - 10) / 4; if (ex * ex + ey * ey <= 1) P(dx, dy, dy >= 12 ? 'S' : dy === 6 || dx === 1 ? 'O' : 'L'); }
+    P(0, 6, 'k'); P(0, 7, 'k'); P(1, 5, 'k'); P(2, 4, 'm'); P(3, 4, 'm');   // 말린 꼬리 끝(털)
+    for (let dx = 3; dx <= 10; dx += 3) P(dx, 12, 'm');                 // 뒷다리 주름
+    // 앞발 두 개(앞으로 뻗음)
+    for (const fx of [10, 15]) { for (let dx = fx; dx <= fx + 3; dx++) { P(dx, 13, 'L'); P(dx, 14, 'O'); } P(fx + 1, 13, 'S'); P(fx + 3, 13, 'S'); }
+    // 갈기(둥근 곱슬)
+    const cx = 13.5, cy = 6.2;
+    for (let dy = -1; dy <= 13; dy++) for (let dx = 6; dx <= 20; dx++) {
+      const d = Math.hypot(dx - cx, dy - cy); if (d > 6.6) continue;
+      const curl = d > 5.4 ? ((dx + dy) % 2 ? 'k' : 'm') : (hash(dx * 5 + dy * 11) % 4 === 0 ? 'm' : 'M');
+      if (dx <= 19) P(dx, dy, curl);
+    }
+    // 얼굴
+    for (let dy = 2; dy <= 11; dy++) for (let dx = 9; dx <= 18; dx++) { const ex = (dx - cx) / 3.9, ey = (dy - 6.8) / 4.2; if (ex * ex + ey * ey <= 1) P(dx, dy, 'L'); }
+    P(11, 4, 'S'); P(12, 4, 'S'); P(15, 4, 'S'); P(16, 4, 'S');          // 찡그린 눈썹
+    P(12, 5, 'E'); P(15, 5, 'E'); P(11, 5, 'W'); P(16, 5, 'W');          // 부릅뜬 눈
+    P(13, 7, 'N'); P(14, 7, 'N'); P(13, 6, 'S'); P(14, 6, 'S');          // 코
+    P(12, 8, 'W'); P(15, 8, 'W'); for (let dx = 12; dx <= 15; dx++) P(dx, 9, 'T'); P(13, 8, 'T'); P(14, 8, 'T'); P(12, 10, 'W'); P(15, 10, 'W'); P(13, 10, 'O'); P(14, 10, 'O');   // 송곳니 + 벌린 입
+    P(10, 7, 'S'); P(17, 7, 'S');                                       // 볼 그늘
   }
   function gateBG() {
     const p = painter(160, 100);
@@ -262,7 +312,7 @@
     // 사자 받침대 + 돌 사자
     for (const [x0, right] of [[10, false], [134, true]]) {
       stoneWall(p, x0, 52, x0 + 16, 73); p.rect(x0 - 1, 51, x0 + 17, 52, '#e2e0d8');
-      lion(p, x0 + 1, 42, right);
+      lion(p, x0 - 2, 37, right);
     }
     // 아스팔트 + 흰 가장자리 선 + 노란 점자 블록(ㄱ자)
     for (let y = 74; y < 100; y++) for (let x = 0; x < 160; x++) { const h = hash(x * 3 + y * 101); p.put(x, y, h % 9 === 0 ? '#63666b' : h % 13 === 0 ? '#4a4d52' : '#55585d'); }
@@ -314,11 +364,15 @@
   }
   function roofBG() {
     const p = painter(160, 100);
-    sky(p, 160, 100, ['#2a2160', '#4a3d86', '#8378c2', '#e0907a', '#f6c48a', '#ffe8a8'], 11);
-    for (let i = 0; i < 18; i++) { const x = hash(i * 7) % 160, y = hash(i * 13) % 30; p.put(x, y, i % 3 ? '#fdf8ea' : '#ffe08a'); }
-    // 먼 도시와 산
-    for (let x = 0; x < 160; x++) { const h = 50 + Math.round(6 * Math.sin(x / 19) + 3 * Math.sin(x / 6)); for (let y = h; y < 66; y++) p.put(x, y, '#6a5a9c'); }
-    for (let i = 0; i < 16; i++) { const x0 = i * 10 + (hash(i) % 4), w = 5 + hash(i * 3) % 5, h = 6 + hash(i * 5) % 12; p.rect(x0, 66 - h, x0 + w, 65, '#4a3d86'); for (let y = 66 - h + 2; y < 64; y += 3) for (let x = x0 + 1; x < x0 + w; x += 2) if (hash(x * y) % 3 === 0) p.put(x, y, '#ffe08a'); }
+    // 밝은 미래: 맑은 파란 하늘 + 해 + 흰 구름
+    sky(p, 160, 66, ['#3f95dc', '#5aa8e6', '#7cbcef', '#a7d6f4', '#cbe8fa'], 13);
+    for (let y = 0; y < 30; y++) for (let x = 104; x < 150; x++) { const d = Math.hypot(x - 128, y - 14); if (d < 7) p.put(x, y, d < 5 ? '#fff6c8' : '#ffe08a'); else if (d < 12 && BAYER[y & 3][x & 3] > (d - 7) * 3) p.put(x, y, '#e8f4fc'); }
+    for (let a = 0; a < 8; a++) { const t = a / 8 * Math.PI * 2; for (let r = 9; r <= 10; r++) p.put(128 + Math.round(Math.cos(t) * r), 14 + Math.round(Math.sin(t) * r), '#fff1a8'); }
+    cloud(p, 8, 8, 26); cloud(p, 40, 18, 18); cloud(p, 70, 6, 30); cloud(p, 146, 26, 16); cloud(p, 92, 30, 20);
+    for (const [bx, by] of [[52, 10], [58, 13], [62, 9]]) { p.put(bx, by, '#33557a'); p.put(bx - 1, by - 1, '#33557a'); p.put(bx + 1, by - 1, '#33557a'); }   // 새
+    // 먼 산(연두) + 도시(하늘빛)
+    for (let x = 0; x < 160; x++) { const h = 50 + Math.round(6 * Math.sin(x / 19) + 3 * Math.sin(x / 6)); for (let y = h; y < 66; y++) p.put(x, y, y < h + 2 ? '#9fd08a' : '#7fbf73'); }
+    for (let i = 0; i < 16; i++) { const x0 = i * 10 + (hash(i) % 4), w = 5 + hash(i * 3) % 5, h = 6 + hash(i * 5) % 12; p.rect(x0, 66 - h, x0 + w, 65, i % 2 ? '#c9dceb' : '#b5cde0'); p.rect(x0, 66 - h, x0 + w, 66 - h, '#eef5fa'); for (let y = 66 - h + 2; y < 64; y += 3) for (let x = x0 + 1; x < x0 + w; x += 2) if (hash(x * y) % 3 === 0) p.put(x, y, '#7f9db6'); }
     // 옥상 바닥 + 난간
     for (let y = 66; y < 100; y++) for (let x = 0; x < 160; x++) p.put(x, y, (((x >> 3) + (y >> 2)) & 1) ? '#b8bcc2' : '#c9cdd3');
     p.rect(0, 66, 159, 66, '#efede4'); for (let x = 0; x < 160; x += 6) p.rect(x, 58, x, 66, '#efede4'); p.rect(0, 58, 159, 58, '#efede4'); p.rect(0, 62, 159, 62, '#d9d2c3');
@@ -330,7 +384,7 @@
   // 장면 플레이어: 배경 + 배우들(학생·교장선생님) + 말풍선 없는 간단한 컷
   function Scene(holder, bgFn) {
     const cv = document.createElement('canvas'); cv.width = 160; cv.height = 100; cv.className = 'cut-cv'; holder.appendChild(cv);
-    const g = cv.getContext('2d'); let BG = bgFn();
+    const HV = HiView(cv), g = HV.g; let BG = bgFn();
     const actors = [];
     let raf = 0, fx = [];
     function render(now) {
@@ -341,7 +395,7 @@
         const bob = !a.walking && a.pose === 'idle' && Math.floor(now / 600) % 2 ? 1 : 0;
         if (a.kind === 'hat') {   // 길잡이 모자(로그인 화면의 그 모자): 공중에 둥둥
           g.globalAlpha = a.alpha == null ? 1 : a.alpha;
-          Sprites.draw(g, Pixel.makeHat(Pixel.FACE[a.face] || Pixel.FACE.idle), a.x, a.y + (RM ? 0 : [0, -1, -2, -1][Math.floor(now / 260) % 4]));
+          Sprites.draw(g, a.mini ? Sprites.hatMini(a.face) : Pixel.makeHat(Pixel.FACE[a.face] || Pixel.FACE.idle), a.x, a.y + (RM ? 0 : [0, -1, -2, -1][Math.floor(now / 260) % 4]));
           g.globalAlpha = 1; return;
         }
         const img = a.kind === 'principal' ? Sprites.principal(a.pose, fr) : Sprites.student(Object.assign({}, a.me, { dir: a.dir, pose: a.walking ? 'walk' : a.pose, f: fr }));
@@ -351,6 +405,7 @@
         if (a.say) { g.fillStyle = '#fdf8ea'; g.fillRect(a.x + 4, a.y - 9, 9, 7); g.fillStyle = '#1a1230'; g.fillRect(a.x + 6, a.y - 6, 1, 1); g.fillRect(a.x + 8, a.y - 6, 1, 1); g.fillRect(a.x + 10, a.y - 6, 1, 1); g.fillRect(a.x + 6, a.y - 2, 2, 1); }
       });
       fx = fx.filter(p => { p.t++; p.x += p.vx; p.y += p.vy; p.vy += 0.08; g.fillStyle = p.c; g.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); return p.t < p.life; });
+      HV.present();
     }
     function loop(now) { if (!cv.isConnected) { raf = 0; return; } raf = requestAnimationFrame(loop); render(now); }
     raf = requestAnimationFrame(loop);
@@ -402,13 +457,15 @@
   }
   // 배치도 위 걷는 학생: 복도를 따라 방 문 앞까지 → 방으로 들어감
   function Walker(plan, me) {
-    const cv = plan.querySelector('.walker'), g = cv.getContext('2d');
+    const cv = plan.querySelector('.walker'), HV = cv.__lw ? cv.__hv : (cv.__hv = HiView(cv)), g = HV.g;
+    { const k = (devicePixelRatio || 1) * 32 / 64; cv.style.imageRendering = k >= 1 && k % 1 === 0 ? '' : 'auto'; }
     let pos = null, dir = 'front', flip = false, walking = false, raf = 0;
     const vertical = () => getComputedStyle(plan).getPropertyValue('--vert').trim() === '1';
     function draw(now) {
       g.clearRect(0, 0, 16, 24);
       const fr = walking ? Math.floor(now / 130) % 4 : 0;
       Sprites.draw(g, Sprites.student(Object.assign({}, me, { dir, pose: walking ? 'walk' : 'idle', f: fr })), 0, 0, 1, flip);
+      HV.present();
       if (walking) raf = requestAnimationFrame(draw); else raf = 0;
     }
     function put(x, y) { pos = { x, y }; cv.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`; }
@@ -535,5 +592,5 @@
     return cv;
   }
 
-  window.World = { Building, Scene, gateBG, lobbyBG, roofBG, FLOORS, floorHTML, Walker, scrollArt, unroll, burst, skillFx, banner, sfx, setSound, get sound() { return SFX.on; }, radar, fitInt, sleep, RM };
+  window.World = { HiView, Building, Scene, gateBG, lobbyBG, roofBG, FLOORS, floorHTML, Walker, scrollArt, unroll, burst, skillFx, banner, sfx, setSound, get sound() { return SFX.on; }, radar, fitInt, sleep, RM };
 })();

@@ -859,7 +859,7 @@
   }
   let charRAF = 0, charPose = { until: 0 };
   function mountChar() {
-    const d = G.cdraft, cv = $('#cStage'), g = cv.getContext('2d');
+    const d = G.cdraft, cv = $('#cStage'), HV = World.HiView(cv), g = HV.g;
     World.fitInt(cv, Math.min(320, innerWidth - 60), Math.min(340, Math.max(150, innerHeight * (innerWidth < 640 || innerHeight < 500 ? 0.28 : 0.42))));
     const sparks = [];
     cancelAnimationFrame(charRAF);
@@ -874,6 +874,7 @@
       Sprites.draw(g, Sprites.student({ look: d.l, cls: d.c, pose: cheer ? 'cheer' : 'idle' }), 16, 12 + bob, 2);
       if (Math.random() < 0.15) sparks.push({ x: 10 + Math.random() * 44, y: 60, t: 0 });
       for (let i = sparks.length - 1; i >= 0; i--) { const p = sparks[i]; p.t++; p.y -= 0.6; g.fillStyle = p.t % 6 < 3 ? '#ffe08a' : '#fdf8ea'; g.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); if (p.t > 70) sparks.splice(i, 1); }
+      HV.present();
     })(0);
     const paint = () => {
       document.querySelectorAll('.cbtn').forEach(b => { const on = b.dataset.cls === d.c; b.setAttribute('aria-pressed', on); const x = b.querySelector('canvas').getContext('2d'); x.clearRect(0, 0, 8, 12); x.drawImage(Sprites.mini({ look: d.l, cls: b.dataset.cls }), 0, 0); });
@@ -1034,7 +1035,7 @@
       Core.SEMS.filter(k => +k[0] === g).forEach((k, si) => {
         const s = M.st[k]; if (!s) return;
         const rooms = (si === 0 ? [1, 2, 3, 4, 9] : [5, 6, 7, 8, 9]).map(x => `${g}-${x}`);
-        if (!Core.isOpen(S, k)) { R[rooms[0]] = { kind: 'record', k, label: `${rooms[0]} 교실`, sub: `${s.name} · 들은 과목`, badge: '기록', state: 'done' }; return; }
+        if (!Core.isOpen(S, k)) { R[rooms[0]] = { kind: 'record', k, label: `${rooms[0]} 교실`, sub: `${s.name} · 들은 과목`, badge: '잠금', state: 'lock' }; return; }   // 변경 회차: 이미 들은 학기는 잠금(볼 수만 있음)
         if (!s.blocks.length) { R[rooms[0]] = { kind: 'record', k, label: `${rooms[0]} 교실`, sub: `${s.name} · 지정 과목`, badge: '지정', state: 'done' }; return; }
         s.blocks.forEach((b, bi) => {
           const room = rooms[bi]; if (!room || R[room]) return;
@@ -1230,7 +1231,7 @@
     const e = Core.ending(M, S), mv = G.move; G.move = null;
     const me = sc.add({ kind: 'student', me: meSprite(), x: mv && !RM ? 8 : 72, y: 62, dir: 'side' });
     const pr = sc.add({ kind: 'principal', x: 26, y: 60, pose: 'idle' });
-    const hat = sc.add({ kind: 'hat', x: 106, y: 6, face: 'idle' });
+    const hat = sc.add({ kind: 'hat', mini: true, x: 42, y: 45, face: 'idle' });   // 작은 모자가 교장선생님 어깨 옆에 둥둥
     const cheer = async () => { me.dir = 'front'; me.pose = e.open.length ? 'cheer' : 'idle'; if (e.open.length) { sc.sparkle(80, 66, 30); sfx('levelup'); World.banner(`열린 길 ${e.open.length}갈래!`, '옥상 · 전직의 장소'); } };
     const nm = ME.me.이름, n = e.open.length, my = G.char && G.char.c, myOpen = my && e.fields.some(x => x.f === my);
     const talk = [

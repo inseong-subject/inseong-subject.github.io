@@ -149,6 +149,9 @@ body.cine #tabs{display:none}
 .fp-room.r-skill.wait{background:#dcd8cf;animation:none;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 6px #8a8478}
 .fp-room.r-skill.wait .bd{background:#5a5468;color:#fff}
 .fp-room.r-skill.wait .rn,.fp-room.r-skill.wait small{color:#5a5468}
+.fp-room.r-record.lock{background:#d9d6ce;animation:none;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 6px #8a8478;background-image:repeating-linear-gradient(135deg,transparent 0 8px,rgba(90,84,104,.12) 8px 16px)}
+.fp-room.r-record.lock .bd{background:#5a5468;color:#fff}
+.fp-room.r-record.lock .rn,.fp-room.r-record.lock small{color:#4a4458}
 .fp-room.r-skill.done,.fp-room.r-info.done,.fp-room.r-record{background:#c7f2d6;animation:none;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 6px var(--ok)}
 .fp-room.r-skill.done .bd,.fp-room.r-info .bd{background:var(--ok);color:#fff}
 .fp-room.r-joint{background:#e3dcff;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 6px #8f86e0}
