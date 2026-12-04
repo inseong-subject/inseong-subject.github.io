@@ -121,12 +121,15 @@ body.cine #tabs{display:none}
 .fp-room{flex:var(--u) 1 0;min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 2px;background:#d8d2c0;color:#5a5170;border:0;font:inherit;font-size:11px;line-height:1.25;text-align:center;overflow:hidden;
   box-shadow:inset 0 0 0 2px #00000030}
 .fp-room span{word-break:keep-all}
-.fp-room.k-class{background:#e8e1cc}
+.fp-room.k-class{background:#f1efe8}
+/* 교실 문(주황 나무 문, 복도 쪽) — 사진 참고 */
+.fp-room.k-class::after{content:'';position:absolute;width:12px;height:5px;left:calc(50% - 6px);background:#c47a3a;box-shadow:inset 0 -1px 0 #a8632c}
+.fp-n .fp-room.k-class::after{bottom:2px}.fp-s .fp-room.k-class::after{top:2px}
 .fp-room.k-wc{background:#cfe0ea}
 .fp-room.k-ev{background:#b9b6c4}
-.fp-room.k-stair,.fp-room.k-cstair{background:repeating-linear-gradient(0deg,#bdb6a8 0 4px,#a39c8c 4px 6px)}
+.fp-room.k-stair,.fp-room.k-cstair{background:repeating-linear-gradient(0deg,#d3d1ca 0 4px,#b3b1aa 4px 5px,#8f949c 5px 6px)}
 .fp-void{flex:var(--u) 4 0;min-width:0;background:repeating-linear-gradient(45deg,#6cc04a33 0 6px,transparent 6px 12px)}
-.fp-corr{display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(90deg,#c9a46a 0 10px,#d4b27a 10px 20px);color:#5c3a20;font-size:12px;box-shadow:inset 0 3px 0 #b08a50,inset 0 -3px 0 #b08a50}
+.fp-corr{display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(90deg,#5c6067 0 22px,#565a61 22px 24px);color:#e8e8e4;font-size:12px;box-shadow:inset 0 3px 0 #d9d9d5,inset 0 -3px 0 #d9d9d5}
 /* 누를 수 있는 교실 */
 .fp-room.on{min-width:64px;cursor:pointer;color:var(--ink);font-size:13px;z-index:1;background:var(--paper);
   box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 6px var(--gold);animation:glow 1.6s steps(2) infinite}
@@ -144,7 +147,7 @@ body.cine #tabs{display:none}
 .fp-room.r-skill.done,.fp-room.r-info.done,.fp-room.r-record{background:#c7f2d6;animation:none;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 6px var(--ok)}
 .fp-room.r-skill.done .bd,.fp-room.r-info .bd{background:var(--ok);color:#fff}
 .fp-room.r-joint{background:#e3dcff;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 6px #8f86e0}
-.fp-room.r-save{background:#d7f5ef;animation:none;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 6px #2fa39a}
+.fp-room.r-save{background:repeating-linear-gradient(90deg,#e6cfa8 0 14px,#dcc39a 14px 16px);animation:none;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 8px #1f5d9e}
 .fp-room.r-link{background:#dfe8ff;animation:none;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 6px #6f86c4}
 .fp-room.r-stairs{background:repeating-linear-gradient(0deg,#ffe08a 0 6px,#f0b429 6px 9px);animation:glow 1.2s steps(2) infinite}
 .fp-room.r-stairs .rn{background:var(--ink);color:var(--gold-l);padding:1px 4px}
@@ -154,7 +157,7 @@ body.cine #tabs{display:none}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);margin:10px 0 0}
 .legend span{white-space:nowrap}
 .legend .lg{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;box-shadow:0 0 0 2px var(--ink)}
-.lg-skill{background:#fff3c4}.lg-info{background:#c7f2d6}.lg-joint{background:#e3dcff}.lg-save{background:#d7f5ef}.lg-link{background:#dfe8ff}.lg-stairs{background:#f0b429}
+.lg-skill{background:#fff3c4}.lg-info{background:#c7f2d6}.lg-joint{background:#e3dcff}.lg-save{background:#e6cfa8;box-shadow:inset 0 0 0 3px #1f5d9e}.lg-link{background:#dfe8ff}.lg-stairs{background:#f0b429}
 .fwin .src{font-size:12px;color:var(--muted);margin:6px 0 0}
 /* 좁은 화면: 배치도를 세로로(북쪽 줄 | 복도 | 남쪽 줄) */
 @media (max-width:899px){
@@ -164,7 +167,9 @@ body.cine #tabs{display:none}
   .fp-room{flex:var(--u) 1 0;min-height:calc(var(--u) * 30px);font-size:11px}
   .fp-room.on{min-height:max(64px,calc(var(--u) * 30px));min-width:0}
   .fp-void{flex:1 1 0;min-height:calc(var(--u) * 4px)}
-  .fp-corr{writing-mode:vertical-rl;background:repeating-linear-gradient(0deg,#c9a46a 0 10px,#d4b27a 10px 20px);box-shadow:inset 3px 0 0 #b08a50,inset -3px 0 0 #b08a50}
+  .fp-corr{writing-mode:vertical-rl;background:repeating-linear-gradient(0deg,#5c6067 0 22px,#565a61 22px 24px);box-shadow:inset 3px 0 0 #d9d9d5,inset -3px 0 0 #d9d9d5}
+  .fp-room.k-class::after{width:5px;height:12px;left:auto;top:calc(50% - 6px);bottom:auto}
+  .fp-n .fp-room.k-class::after{right:2px;top:calc(50% - 6px);bottom:auto}.fp-s .fp-room.k-class::after{left:2px;top:calc(50% - 6px)}
   .fscroll{overflow:visible}
 }
 

@@ -931,8 +931,16 @@
     await say('교장선생님', c ? `${nm} 학생, ${FIELD[c]} ${job}의 길을 꿈꾸는군요! 2층부터 한 층씩 올라가며 스킬을 익히고, 옥상에서 만나요.` : `${nm} 학생, 아직 계열을 안 정했군요. 괜찮아요. 2층부터 한 층씩 올라가다 보면 길이 보일 거예요. 옥상에서 만나요!`); if (!alive()) return;
     await ask(['학교로 들어가기 ▶']); if (!alive()) return;
     pr.pose = 'wave'; me.dir = 'back';
-    const fade = setInterval(() => { me.alpha = Math.max(0, (me.alpha == null ? 1 : me.alpha) - 0.04); }, 60);
-    await sc.walk(me, 72, 40, 1800, 'back'); clearInterval(fade); sfx('door');
+    // 왼쪽 뾰족 아치(중앙 현관)로 들어가기
+    await sc.walk(me, 50, 52, 1300, 'back'); if (!alive()) return;
+    let fade = setInterval(() => { me.alpha = Math.max(0, (me.alpha == null ? 1 : me.alpha) - 0.06); }, 50);
+    await sc.walk(me, 50, 40, 700, 'back'); clearInterval(fade); sfx('door'); if (!alive()) return;
+    // 현관 안(로비) → 왼쪽 안쪽 계단으로
+    sc.setBG(World.lobbyBG); pr.hidden = true; Object.assign(me, { x: 72, y: 74, alpha: 1, dir: 'back', pose: 'idle' });
+    say('안내', '중앙 현관이에요. 안쪽 계단으로 올라가면 2층, 1학년 교실이 나와요.');
+    await World.sleep(400); await sc.walk(me, 38, 38, 1900, 'back'); if (!alive()) return;
+    fade = setInterval(() => { me.alpha = Math.max(0, (me.alpha == null ? 1 : me.alpha) - 0.06); }, 50);
+    await sc.walk(me, 38, 30, 700, 'back'); clearInterval(fade); sfx('step');
     finish();
   }
 

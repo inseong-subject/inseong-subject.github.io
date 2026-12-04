@@ -47,62 +47,61 @@
   const brick = (x, y) => { const h = hash(x * 7 + y * 131); return h % 6 === 0 ? '#6a3125' : h % 13 === 0 ? '#8d4636' : '#7b3a2c'; };
   function facade(n) {
     const p = painter(BW, 16);
-    for (let x = 8; x <= 151; x++) for (let y = 0; y < 16; y++) {
-      if (x >= 70 && x <= 89) continue;
-      p.put(x, y, y === 0 ? '#efede4' : y === 1 ? '#cfcac0' : brick(x, y + n * 16));
+    for (let x = 8; x <= 151; x++) for (let y = 0; y < 16; y++) p.put(x, y, brick(x, y + n * 16));
+    // 흰 창틀 가로 창(가운데 칸도 창)
+    for (const b of LB.concat(RB, [70, 80])) {
+      const w = b >= 70 && b <= 80 ? 8 : 9;
+      p.rect(b + 1, 4, b + w - 1, 9, '#eef0ee'); p.rect(b + 2, 5, b + w - 2, 8, '#7f9db6');
+      p.rect(b + Math.floor(w / 2), 5, b + Math.floor(w / 2), 8, '#eef0ee'); p.rect(b + 2, 6, b + w - 2, 6, '#eef0ee');
+      p.rect(b, 10, b + w, 10, '#f4f2ea'); p.put(b + 3, 7, '#b7cde0');
     }
-    for (const b of LB.concat(RB)) {
-      p.rect(b + 1, 4, b + 8, 4, '#e4edf3'); p.rect(b + 1, 5, b + 8, 9, '#5f87a9'); p.rect(b + 1, 5, b + 8, 5, '#7fa3c2');
-      p.rect(b + 4, 5, b + 5, 9, '#e4edf3'); p.rect(b + 1, 10, b + 8, 10, '#efede4');
-      p.put(b + 2, 6, '#a9c6dd'); p.put(b + 7, 7, '#a9c6dd');
-    }
-    for (const x of PIL) { p.rect(x, 0, x, 15, '#e2dfd4'); p.rect(x + 1, 0, x + 1, 15, '#cfcac0'); }
-    // 가운데 계단 탑(밝은 돌 + 세로 유리)
-    p.rect(70, 0, 89, 15, '#d9d2c3'); p.rect(70, 0, 70, 15, '#bdb6a8'); p.rect(89, 0, 89, 15, '#bdb6a8'); p.rect(70, 0, 89, 0, '#efede4');
+    // 진한 벽돌 기둥 + 층마다 흰 띠
+    for (const x of PIL) { p.rect(x, 0, x, 15, '#5b2a20'); p.rect(x + 1, 0, x + 1, 15, '#4a2219'); p.rect(x - 1, 0, x + 2, 0, '#efede4'); p.rect(x - 1, 1, x + 2, 1, '#cfcac0'); }
     if (n === 1) {
-      p.rect(64, 0, 95, 2, '#626b78'); p.rect(64, 3, 95, 3, '#3d4450');
-      p.rect(73, 5, 86, 15, '#8a8f98'); p.rect(74, 6, 85, 15, '#3a4a5a'); p.rect(79, 6, 80, 15, '#8a8f98');
-      p.put(75, 8, '#7fa3c2'); p.put(82, 9, '#7fa3c2'); p.rect(66, 4, 67, 15, '#efede4'); p.rect(92, 4, 93, 15, '#efede4');
-    } else {
-      p.rect(75, 2, 84, 14, '#8a8f98'); p.rect(76, 3, 83, 13, '#4f6f8c');
-      for (let i = 0; i < 6; i++) p.put(77 + i, 12 - i * 2, '#a9c6dd');
-      p.rect(76, 8, 83, 8, '#8a8f98');
+      // 돌로 쌓은 성문 같은 중앙 현관: 위 성벽 + 뾰족 아치 2개 + 종려나무 + 사자
+      for (let x = 61; x <= 98; x++) for (let y = 3; y <= 15; y++) { const row = (y - 3) >> 1, mort = (y & 1) && ((x + row * 3) % 6 === 0); p.put(x, y, mort ? '#b5b3aa' : stoneC(x, y)); }
+      for (let x = 60; x <= 99; x++) { p.put(x, 3, '#e2e0d8'); if ((x - 60) % 4 < 2) { p.put(x, 1, '#e8e6de'); p.put(x, 2, '#d0cec5'); } }
+      for (const c of [71, 88]) for (let x = c - 5; x <= c + 5; x++) { const t = 7 + Math.round(Math.abs(x - c) * 0.6); for (let y = t; y <= 15; y++) p.put(x, y, Math.abs(x - c) >= 5 || y === t ? '#e6e4dc' : y === t + 1 ? '#2e343a' : '#3b4249'); }
+      for (const x of [57, 101]) { p.rect(x, 6, x, 15, '#6b4a2e'); [[-2, -1], [-1, -2], [0, -2], [1, -2], [2, -1], [-3, 0], [3, 0]].forEach(([dx, dy]) => p.put(x + dx, 6 + dy, '#3f7a3a')); }
+      for (const [x, r] of [[52, false], [103, true]]) { p.rect(x, 13, x + 4, 15, '#c6c4bb'); p.rect(x, 11, x + 4, 12, '#ebe6d8'); p.put(r ? x + 4 : x, 10, '#d8d0bc'); p.put(r ? x + 3 : x + 1, 10, '#d8d0bc'); }
     }
     return p.done();
   }
   function interior(n) {
     const p = painter(BW, 16);
-    p.rect(8, 0, 151, 0, '#efede4'); p.rect(8, 1, 151, 1, '#cfcac0');
-    p.rect(8, 2, 151, 12, '#efe6d0'); p.rect(8, 2, 151, 2, '#ddd2b8');
-    for (let x = 12; x < 150; x += 8) p.put(x, 3, '#fff6c8');
-    p.rect(8, 13, 151, 15, '#c9a46a'); p.rect(8, 13, 151, 13, '#b08a50');
-    for (let x = 10; x < 150; x += 6) p.put(x, 14, '#d8b680');
-    for (const x of PIL) if (x !== 68 && x !== 90) p.rect(x, 2, x + 1, 12, '#d8ccb0');
+    // 흰 벽 + 아래 연회색, 짙은 회색 복도 바닥
+    p.rect(8, 0, 151, 1, '#f0efea'); p.rect(8, 2, 151, 7, '#f4f3ef'); p.rect(8, 8, 151, 12, '#d9d9d5'); p.rect(8, 8, 151, 8, '#c9c9c4');
+    p.rect(8, 13, 151, 15, '#5c6067'); p.rect(8, 13, 151, 13, '#1d1f22');
+    for (let x = 12; x < 150; x += 8) p.put(x, 1, '#fffbe6');
     for (const b of LB.concat(RB)) {
-      p.rect(b + 3, 5, b + 6, 12, '#8a5a3b'); p.rect(b + 4, 6, b + 5, 7, '#cfe8f7'); p.put(b + 6, 9, '#f0c04a');
-      p.rect(b + 2, 4, b + 7, 4, n === 5 ? '#6fb3d9' : '#2f7d73');       // 교실 팻말
+      p.rect(b + 2, 4, b + 4, 12, '#c47a3a'); p.rect(b + 2, 4, b + 4, 4, '#a8632c'); p.put(b + 3, 6, '#e6f2f8'); p.put(b + 3, 7, '#e6f2f8'); p.put(b + 4, 9, '#5a4a40');   // 주황 나무 문 + 작은 창
+      p.rect(b + 6, 3, b + 8, 6, '#b8742f'); p.rect(b + 7, 4, b + 7, 5, '#dff0f6'); p.rect(b + 6, 4, b + 6, 5, '#dff0f6');                 // 나무틀 창
+      p.rect(b + 1, 2, b + 4, 2, n === 5 ? '#6fb3d9' : '#3c9a4a');                                                         // 초록 반 팻말
     }
-    // 계단
-    p.rect(70, 2, 89, 12, '#d8ccb0');
-    for (let i = 0; i < 8; i++) { p.rect(71 + i * 2, 12 - i, 72 + i * 2, 12 - i, '#a3a19a'); p.rect(71 + i * 2, 13 - i, 72 + i * 2, 12, '#8a877f'); }
-    p.rect(71, 5, 88, 5, '#6b4a2e');
+    // 가운데: 계단 앞 나무 바닥 + 테라조 계단 + 손잡이
+    p.rect(68, 13, 91, 15, '#9a7a58'); for (let x = 69; x < 91; x += 3) p.put(x, 14, '#b08f68');
+    p.rect(70, 2, 89, 12, '#eeede8');
+    for (let i = 0; i < 8; i++) { p.rect(71 + i * 2, 12 - i, 72 + i * 2, 12 - i, '#cfcdc6'); p.rect(71 + i * 2, 13 - i, 72 + i * 2, 12, '#b9b7b0'); }
+    for (let i = 0; i < 9; i++) p.put(71 + i * 2, 9 - i, '#a7adb3');
+    p.rect(84, 2, 88, 5, '#7a6a4a'); p.rect(85, 3, 87, 4, '#5f7a5a');                                                     // 층참 액자
     return p.done();
   }
   function shell() {
     const p = painter(BW, BH);
     sky(p, BW, BH, ['#3d8fe0', '#55a3eb', '#71b9f2', '#8fcdf6', '#b3e0fa'], 22);
     cloud(p, 14, 6, 22); cloud(p, 118, 3, 28); cloud(p, 96, 12, 14);
-    // 옥상 난간 + 계단 탑 지붕
-    p.rect(8, 16, 151, 19, '#cfcac0'); p.rect(8, 16, 151, 16, '#efede4');
-    for (let x = 8; x <= 151; x += 3) p.put(x, 15, '#efede4');
-    p.rect(70, 4, 89, 19, '#d9d2c3'); p.rect(70, 4, 89, 5, '#efede4'); p.rect(70, 6, 70, 19, '#bdb6a8'); p.rect(89, 6, 89, 19, '#bdb6a8');
-    p.rect(76, 8, 83, 15, '#4f6f8c'); p.rect(79, 8, 80, 15, '#8a8f98');
-    p.rect(84, 0, 84, 4, '#8a8f98'); p.rect(85, 0, 88, 2, '#d9534a'); p.put(85, 1, '#f0c04a');
-    // 땅
+    // 지붕: 흰 성벽 난간 + 가운데 높은 부분 + 기둥 위 작은 탑
+    p.rect(60, 12, 99, 19, '#7b3a2c'); for (let x = 60; x <= 99; x++) { p.put(x, 12, '#efede4'); p.put(x, 13, '#cfcac0'); if (x % 3 === 0) p.put(x, 11, '#efede4'); }
+    for (let x = 8; x <= 151; x++) { p.put(x, 17, '#efede4'); p.put(x, 18, '#efede4'); p.put(x, 19, '#cfcac0'); if (x % 3 === 0) p.put(x, 16, '#efede4'); }
+    for (const x of PIL) { p.rect(x - 1, 11, x + 1, 19, '#5b2a20'); p.rect(x + 2, 11, x + 2, 19, '#4a2219'); p.rect(x - 2, 9, x + 3, 10, '#efede4'); p.rect(x - 2, 10, x + 3, 10, '#cfcac0'); p.put(x - 2, 8, '#efede4'); p.put(x, 8, '#efede4'); p.put(x + 1, 8, '#efede4'); p.put(x + 3, 8, '#efede4'); }
+    // 땅: 길 + 잔디 + 다듬은 소나무
     ['#a7acb4', '#c2c6cc', '#d4d7dc', '#c2c6cc', '#b5bac1'].forEach((c, j) => p.rect(0, 100 + j, BW - 1, 100 + j, c));
     for (let y = 105; y < BH; y++) for (let x = 0; x < BW; x++) p.put(x, y, (hash(x * 13 + y * 7) % 9 === 0) ? '#5aa440' : (((x >> 3) + (y >> 1)) & 1 ? '#7cc753' : '#86cd5c'));
-    p.rect(72, 100, 87, 104, '#efede4'); p.rect(70, 104, 89, 104, '#cfcac0');
-    tree(p, 3, 101, 5); tree(p, 156, 101, 5); tree(p, 160, 99, 4);
+    p.rect(66, 100, 93, 101, '#e1e2df'); p.rect(64, 102, 95, 103, '#c9cbc8'); for (let x = 70; x <= 89; x += 2) p.put(x, 100, '#e2b93b');
+    for (const [cx, b] of [[3, 104], [154, 104], [158, 106]]) {
+      p.rect(cx, b - 7, cx, b, '#5a4030');
+      for (let i = 0; i < 2; i++) for (let dx = -3 + i; dx <= 3 - i; dx++) { p.put(cx + dx, b - 3 - i * 4, '#4b8a3c'); p.put(cx + dx, b - 4 - i * 4, dx % 2 ? '#7fb35a' : '#4b8a3c'); }
+    }
     return p.done();
   }
   function roofTop() {
@@ -171,33 +170,146 @@
     };
   }
 
-  /* ═════════ 2. 정문 장면 160×100 ═════════ */
+  /* ═════════ 2. 중앙 현관 장면 160×100 (사진 참고: docs/학교_모습_정리.md) ═════════ */
+  // 작은 그림 조각들
+  const stoneC = (x, y) => { const h = hash(x * 17 + y * 59); return h % 5 === 0 ? '#c4c2b9' : h % 11 === 0 ? '#dcdad2' : '#d0cec5'; };
+  function stoneWall(p, x0, y0, x1, y1) {   // 밝은 회색 돌 쌓기(엇갈린 줄눈)
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const row = Math.floor((y - y0) / 4), mortar = (y - y0) % 4 === 3 || (x + (row & 1) * 5) % 10 === 0;
+      p.put(x, y, mortar ? '#b5b3aa' : stoneC(x, y));
+    }
+  }
+  function topiary(p, cx, base, w, layers) {  // 층층이 다듬은 소나무
+    p.rect(cx, base - layers * 6, cx + 1, base, '#5a4030');
+    for (let i = 0; i < layers; i++) {
+      const yc = base - 4 - i * 6, rw = Math.max(3, w - i * 2) + (i === 0 ? 1 : 0), ox = (i % 2 ? 2 : -2);
+      for (let y = -3; y <= 2; y++) for (let x = -rw; x <= rw; x++) {
+        if ((x * x) / (rw * rw) + (y * y) / 9 > 1) continue;
+        let c = y <= -2 ? '#7fb35a' : y >= 1 ? '#2f5e2c' : '#4b8a3c';
+        if (hash(x * 13 + y * 7 + cx * 3 + i) % 6 === 0) c = '#3c7333';
+        p.put(cx + ox + x, yc + y, c);
+      }
+    }
+  }
+  function palm(p, x, top, base) {          // 종려나무: 가는 줄기 + 부채 잎
+    for (let y = top; y <= base; y++) { p.put(x, y, (y & 1) ? '#6b4a2e' : '#7d5a3a'); p.put(x + 1, y, '#5a3d26'); }
+    const fr = [[-6, -2], [-5, -4], [-3, -5], [0, -6], [3, -5], [5, -4], [6, -2], [-6, 1], [6, 1], [-4, 2], [4, 2]];
+    for (const [dx, dy] of fr) { const n = Math.max(Math.abs(dx), Math.abs(dy)); for (let k = 1; k <= n; k++) p.put(x + Math.round(dx * k / n), top + Math.round(dy * k / n), k > n - 2 ? '#5e9a46' : '#3f7a3a'); }
+  }
+  function cycad(p, cx, base, white, sm) {    // 소철 화분: 갈색 큰 화분, 또는 푸른 무늬 흰 도자기 작은 화분
+    const s = sm ? 0.6 : 1, pw = sm ? 2 : 3, ph = sm ? 4 : 5;
+    p.rect(cx - pw, base - ph, cx + pw, base, white ? '#e8edf0' : '#8a4a2e'); p.rect(cx - pw - 1, base - ph - 1, cx + pw + 1, base - ph - 1, white ? '#f6f8f9' : '#a35e3a');
+    if (white) { p.put(cx - 1, base - ph + 2, '#3f63a8'); p.put(cx, base - ph + 1, '#3f63a8'); p.put(cx + 1, base - ph + 2, '#3f63a8'); p.put(cx, base - 1, '#6f8fc8'); }
+    p.rect(cx - pw, base, cx + pw, base, '#5a4a40');
+    const fr = [[-6, -4], [-5, -8], [-2, -10], [2, -10], [5, -8], [6, -4], [0, -11]];
+    for (const [dx, dy] of fr) for (let k = 1; k <= 6; k++) { const x = cx + Math.round(dx * s * k / 6), y = base - ph - 2 + Math.round(dy * s * k / 6); p.put(x, y, '#3f7a3a'); if (k > 2) p.put(x + (dx > 0 ? 1 : -1), y + 1, '#5e9a46'); }
+  }
+  const LION = ['..........AAAA..', '.........AMMMMA.', '........AMMLLLMA', '........AMLELLLN', '.LLLLLLLAMLLLLDO', 'LLLLLLLLLMMLLLDD', 'LLLLLLLLLLMLLLL.', 'SLLLLLLLLLLLLLS.', '.SSLL..SSLL.SLL.'];
+  const LIONC = { A: '#a39a86', M: '#d8d0bc', L: '#ebe6d8', S: '#bdb5a2', E: '#4a3a30', N: '#8f887a', D: '#6a3a30', O: '#b0604a' };
+  function lion(p, x, y, faceRight) {        // 돌 사자(엎드린 모습, 입 벌림)
+    LION.forEach((r, dy) => [...r].forEach((ch, dx) => { if (ch !== '.') p.put(faceRight ? x + dx : x + 15 - dx, y + dy, LIONC[ch]); }));
+  }
   function gateBG() {
     const p = painter(160, 100);
-    sky(p, 160, 100, ['#5aa7ee', '#71b9f2', '#8fcdf6', '#b3e0fa', '#d3eefc'], 12);
-    cloud(p, 10, 6, 26); cloud(p, 104, 10, 20); cloud(p, 136, 4, 16);
-    // 먼 산
-    for (let x = 0; x < 160; x++) { const h = 34 + Math.round(5 * Math.sin(x / 17) + 3 * Math.sin(x / 7 + 1)); for (let y = h; y < 44; y++) p.put(x, y, y === h ? '#8fb8a6' : '#a3c7b6'); }
-    // 본관(멀리): 5층 + 가운데 탑
-    const bx0 = 22, bx1 = 137, top = 17, base = 50;
-    for (let x = bx0; x <= bx1; x++) for (let y = top; y <= base; y++) p.put(x, y, y === top ? '#efede4' : brick(x, y));
-    for (let x = bx0; x <= bx1; x += 6) for (let y = top; y <= base; y++) p.put(x, y, '#e2dfd4');
-    for (let f = 0; f < 5; f++) { const y = base - 4 - f * 6; for (let x = bx0 + 2; x < bx1; x += 6) { p.rect(x, y, x + 2, y + 1, '#5f87a9'); p.put(x, y, '#a9c6dd'); } p.rect(bx0, y + 3, bx1, y + 3, '#cfcac0'); }
-    p.rect(72, 11, 87, 50, '#d9d2c3'); p.rect(72, 11, 87, 11, '#efede4'); p.rect(77, 13, 82, 44, '#4f6f8c'); for (let y = 15; y < 44; y += 6) p.rect(77, y, 82, y, '#8a8f98');
-    p.rect(70, 44, 89, 45, '#626b78'); p.rect(76, 46, 83, 50, '#3a4a5a'); p.rect(86, 5, 86, 11, '#8a8f98'); p.rect(87, 5, 90, 7, '#d9534a');
-    [[10, 52, 6], [20, 53, 5], [140, 52, 6], [151, 53, 5], [60, 53, 4], [100, 53, 4]].forEach(a => tree(p, ...a));
-    // 운동장·길
-    for (let y = 51; y < 100; y++) for (let x = 0; x < 160; x++) p.put(x, y, (((x >> 4) + (y >> 2)) & 1) ? '#86cd5c' : '#7cc753');
-    for (let y = 51; y < 100; y++) { const half = 6 + (y - 51) * 0.45; for (let x = Math.round(80 - half); x <= Math.round(79 + half); x++) p.put(x, y, (y + (x >> 2)) % 7 === 0 ? '#b5bac1' : '#c2c6cc'); }
-    // 담장 + 정문 기둥 + 학교 이름판
-    for (let x = 0; x < 160; x++) { if (x > 54 && x < 105) continue; p.rect(x, 62, x, 67, x % 8 === 0 ? '#bdb6a8' : '#d9d2c3'); p.put(x, 61, '#efede4'); }
-    for (const [a, b] of [[46, 55], [104, 113]]) { p.rect(a, 46, b, 76, '#cfc8b8'); p.rect(a, 46, b, 47, '#efede4'); p.rect(a, 48, a, 76, '#efede4'); p.rect(b, 48, b, 76, '#a39c8c'); for (let y = 52; y < 76; y += 5) p.rect(a + 1, y, b - 1, y, '#bdb6a8'); }
-    p.rect(47, 52, 54, 64, '#3d4450'); p.rect(48, 53, 53, 63, '#24407a'); for (let y = 55; y < 62; y += 2) p.rect(49, y, 52, y, '#f0c04a');
-    // 앞길(인도)
-    for (let y = 76; y < 100; y++) for (let x = 0; x < 160; x++) if (y > 76 + Math.abs(x - 80) * 0 && (y < 84)) p.put(x, y, (x + y) % 9 === 0 ? '#a7acb4' : '#b5bac1');
-    p.rect(0, 76, 159, 76, '#8f949c');
-    for (let y = 84; y < 100; y++) for (let x = 0; x < 160; x++) p.put(x, y, hash(x * 3 + y * 11) % 11 === 0 ? '#5aa440' : '#6ab845');
-    tree(p, 14, 96, 6); tree(p, 148, 97, 6);
+    p.rect(0, 0, 159, 99, '#55585d');   // 빈 칸이 없게 먼저 칠함(장면을 바꿀 때 앞 그림이 비치지 않게)
+    sky(p, 160, 20, ['#8cc8f0', '#a7d6f4', '#c3e4f8'], 6);
+    // 본관 벽돌 + 기둥(흰 띠) + 지붕 성벽 + 작은 탑
+    for (let x = 0; x < 160; x++) for (let y = 10; y <= 62; y++) p.put(x, y, brick(x, y));
+    for (let x = 0; x < 160; x++) { p.put(x, 10, '#efede4'); p.put(x, 11, '#cfcac0'); if (x % 3 === 0) p.put(x, 9, '#efede4'); }
+    const GP = [2, 24, 46, 114, 136, 158];
+    for (let f = 0; f < 4; f++) {
+      const wy = 14 + f * 12;
+      for (let b = 0; b < GP.length - 1; b++) {
+        const x0 = GP[b] + 4, x1 = GP[b + 1] - 3; if (x1 - x0 < 6) continue;
+        p.rect(x0, wy, x1, wy + 6, '#eef0ee'); p.rect(x0 + 1, wy + 1, x1 - 1, wy + 5, '#7f9db6');
+        for (let x = x0 + 4; x < x1; x += 4) p.rect(x, wy + 1, x, wy + 5, '#eef0ee');
+        p.rect(x0 + 1, wy + 3, x1 - 1, wy + 3, '#eef0ee'); p.rect(x0 - 1, wy + 7, x1 + 1, wy + 7, '#f4f2ea');
+        p.put(x0 + 2, wy + 2, '#b7cde0'); p.put(x0 + 6, wy + 4, '#b7cde0');
+      }
+    }
+    for (const x of GP) {
+      p.rect(x - 2, 4, x + 1, 62, '#5b2a20'); p.rect(x + 1, 4, x + 1, 62, '#4a2219');
+      for (let y = 21; y < 62; y += 12) { p.rect(x - 3, y, x + 2, y, '#efede4'); p.rect(x - 3, y + 1, x + 2, y + 1, '#cfcac0'); }
+      p.rect(x - 3, 3, x + 2, 4, '#efede4'); p.put(x - 3, 2, '#efede4'); p.put(x, 2, '#efede4'); p.put(x + 2, 2, '#efede4');
+    }
+    // 종려나무(현관 양옆, 뒤쪽)
+    palm(p, 26, 30, 62); palm(p, 133, 28, 62);
+    // 돌 현관: 성벽 + 받침 돌 + 돌 벽 + 뾰족 아치 2개
+    stoneWall(p, 34, 31, 125, 64);
+    for (let x = 32; x <= 127; x++) { p.put(x, 30, '#e2e0d8'); p.put(x, 31, '#c4c2b9'); }
+    for (let x = 32; x <= 127; x++) { const m = (x - 32) % 9; if (m < 6) { p.rect(x, 22, x, 29, m === 0 ? '#e8e6de' : m === 5 ? '#b9b7ae' : stoneC(x, 22)); } else p.rect(x, 26, x, 29, '#c9c7be'); }
+    for (let x = 32; x <= 127; x++) p.put(x, 22, '#eceae2');
+    for (let x = 35; x < 125; x += 4) { p.rect(x, 32, x + 1, 34, '#e2e0d8'); p.put(x + 1, 34, '#a9a79e'); }
+    for (const c of [58, 102]) {
+      for (let x = c - 13; x <= c + 13; x++) {
+        const tOut = 38 + Math.round(Math.abs(x - c) * 0.55), tIn = tOut + 2;
+        for (let y = tOut; y <= 62; y++) {
+          const edge = Math.abs(x - c) >= 12 || y < tIn;
+          if (edge) p.put(x, y, '#e6e4dc');
+          else { const gl = (x - c + 13) % 9; p.put(x, y, y < tIn + 3 ? ((x & 1) ? '#9a7550' : '#7f5e3e') : gl === 0 ? '#9aa3ab' : (x + y) % 7 === 0 ? '#5d6a75' : '#3b4249'); }
+        }
+      }
+      p.rect(c - 10, 52, c + 10, 52, '#9aa3ab'); p.put(c - 1, 55, '#cfd5da'); p.put(c + 1, 55, '#cfd5da');
+    }
+    // 현관 바닥 + 화분(소철)
+    p.rect(30, 63, 129, 64, '#8d9096'); for (let x = 44; x <= 116; x += 2) p.put(x, 63, '#e2b93b');
+    cycad(p, 38, 63); cycad(p, 44, 63, true, true); cycad(p, 77, 63); cycad(p, 84, 63, true, true); cycad(p, 116, 63, true, true); cycad(p, 122, 63);
+    // 돌계단 3단
+    [['#e1e2df', '#c9cbc8'], ['#d6d7d4', '#bcbebb'], ['#cbccc9', '#aeb0ad']].forEach(([t, r], i) => {
+      const y = 65 + i * 3, x0 = 30 - i * 3, x1 = 129 + i * 3; p.rect(x0, y, x1, y, t); p.rect(x0, y + 1, x1, y + 2, r);
+    });
+    for (let x = 30; x <= 129; x++) p.put(x, 65, (x >> 1) % 2 ? '#e2b93b' : '#2b2b2b');   // 맨 위 계단 끝 노랑·검정 미끄럼 방지 줄
+    // 사자 받침대 + 돌 사자
+    for (const [x0, right] of [[10, false], [134, true]]) {
+      stoneWall(p, x0, 52, x0 + 16, 73); p.rect(x0 - 1, 51, x0 + 17, 52, '#e2e0d8');
+      lion(p, x0 + 1, 42, right);
+    }
+    // 아스팔트 + 흰 가장자리 선 + 노란 점자 블록(ㄱ자)
+    for (let y = 74; y < 100; y++) for (let x = 0; x < 160; x++) { const h = hash(x * 3 + y * 101); p.put(x, y, h % 9 === 0 ? '#63666b' : h % 13 === 0 ? '#4a4d52' : '#55585d'); }
+    for (let x = 0; x < 160; x++) { p.put(x, 74, '#6e7176'); if (x % 8 < 5) p.put(x, 76, '#e8e8e4'); }
+    for (let y = 77; y <= 92; y++) for (let x = 64; x <= 69; x++) p.put(x, y, (x + y) % 2 ? '#e2b93b' : '#c99f2a');
+    for (let y = 87; y <= 92; y++) for (let x = 0; x <= 63; x++) p.put(x, y, (x + y) % 2 ? '#e2b93b' : '#c99f2a');
+    // 앞쪽 다듬은 소나무(양 끝)
+    topiary(p, 3, 86, 7, 4); topiary(p, 155, 88, 7, 4);
+    for (const bx of [16, 143]) { p.rect(bx, 80, bx + 1, 86, '#26375e'); p.rect(bx, 82, bx + 1, 82, '#e8e8e4'); p.put(bx, 80, '#3a4f80'); p.rect(bx, 87, bx + 1, 87, '#3a3d42'); }   // 남색 차량 막이 기둥(흰 띠)
+    return p.done();
+  }
+  // 현관 안(로비): 테라조 바닥, 둥근 돌기둥, 금색 격자 벽과 큰 화면, 왼쪽 안쪽 계단
+  function lobbyBG() {
+    const p = painter(160, 100);
+    p.rect(0, 0, 159, 99, '#f0efea');
+    // 천장(움푹한 사각 + 작은 조명)
+    p.rect(0, 0, 159, 20, '#eeeeea');
+    for (const [a, b] of [[30, 70], [92, 140]]) { p.rect(a, 3, b, 12, '#f8f8f5'); p.rect(a, 12, b, 13, '#d6d6d0'); p.rect(a + 6, 5, b - 6, 9, '#ffffff'); }
+    for (let x = 12; x < 160; x += 22) { p.rect(x, 16, x + 2, 16, '#cfcfc8'); p.put(x + 1, 17, '#fff8d8'); }
+    // 왼쪽 벽: 나무 벽 + 산수화
+    p.rect(0, 20, 30, 70, '#a08466'); for (let x = 3; x < 30; x += 6) p.rect(x, 20, x, 70, '#8c7055');
+    p.rect(2, 30, 24, 52, '#f2efe6'); p.rect(2, 30, 24, 30, '#8a4a2e'); p.rect(2, 52, 24, 52, '#8a4a2e');
+    for (let x = 4; x <= 22; x++) { const h = 44 - Math.round(7 * Math.abs(Math.sin(x / 3.2)) + (x % 5 === 0 ? 3 : 0)); for (let y = h; y <= 50; y++) p.put(x, y, y === h ? '#3c3c3c' : (x + y) % 3 ? '#8a8a86' : '#6a6a66'); }
+    // 왼쪽 안쪽: 계단 4단 + 밝은 창
+    p.rect(31, 20, 56, 58, '#f4f4f0'); p.rect(36, 24, 52, 44, '#dff0f6'); p.rect(36, 24, 52, 24, '#9aa3ab'); p.rect(44, 24, 44, 44, '#9aa3ab');
+    p.rect(36, 40, 52, 44, '#7fa86a');
+    for (let i = 0; i < 4; i++) { const y = 46 + i * 3; p.rect(31, y, 56, y, '#e0deda'); p.rect(31, y + 1, 56, y + 2, '#c4c2bb'); }
+    p.rect(56, 20, 57, 60, '#b0a690');
+    // 정면 벽: 금색 격자 + 큰 화면 두 개 + 나무 문
+    p.rect(58, 26, 136, 60, '#26282c'); p.rect(58, 24, 136, 25, '#c9a55a');
+    const lattice = (x0, x1) => { p.rect(x0, 30, x1, 58, '#1d1f22'); for (let y = 31; y < 58; y += 3) p.rect(x0 + 1, y, x1 - 1, y, '#b08d4a'); for (let x = x0 + 2; x < x1; x += 4) p.rect(x, 31, x, 57, '#8f6f36'); };
+    lattice(60, 74); lattice(118, 130);
+    p.rect(77, 30, 94, 54, '#111316'); p.rect(78, 31, 93, 53, '#1f2a44'); p.rect(80, 34, 91, 37, '#e9ecf2'); p.rect(80, 40, 88, 41, '#9aa6c0'); p.rect(80, 44, 90, 45, '#9aa6c0');
+    p.rect(97, 30, 115, 54, '#111316'); p.rect(98, 31, 114, 53, '#2b5fd6'); for (let y = 36; y <= 48; y++) for (let x = 102; x <= 110; x++) if ((x - 106) ** 2 + (y - 42) ** 2 <= 20) p.put(x, y, '#e9ecf2'); p.rect(104, 39, 108, 45, '#4a8cf0');
+    p.rect(137, 30, 148, 60, '#c98a4b'); p.rect(138, 31, 147, 59, '#d39558'); p.put(146, 46, '#6a5a50'); p.rect(140, 34, 145, 36, '#e8f4e8');
+    p.rect(149, 20, 159, 60, '#f0efea'); p.rect(150, 30, 158, 44, '#3a3f4a'); p.rect(151, 31, 157, 43, '#2c3340');
+    // 테라조 바닥(큰 판 + 반짝임)
+    const ROWS = [1, 5, 11, 19, 30];
+    for (let y = 60; y < 100; y++) for (let x = 0; x < 160; x++) {
+      const h = hash(x * 7 + y * 131), ty = y - 60; let c = h % 9 === 0 ? '#bdbaae' : h % 23 === 0 ? '#a6a397' : '#cdcabe';
+      if (ROWS.includes(ty)) c = '#aeab9f';
+      const vx = 80 + (x - 80) * 30 / (ty + 30); if (Math.abs(((vx + 13) % 26) - 13) > 12.4) c = '#aeab9f';
+      p.put(x, y, c);
+    }
+    for (let y = 61; y < 74; y++) for (let x = 80; x < 112; x++) if (hash(x + y * 9) % 4 === 0) p.put(x, y, '#dcdad0');   // 화면 빛 반사
+    // 둥근 돌기둥(작은 돌 타일)
+    for (let y = 18; y <= 72; y++) for (let x = 112; x <= 122; x++) { const sh = x < 114 ? '#e6dfcf' : x > 120 ? '#b9b0a0' : ((x + Math.floor(y / 2)) % 2 ? '#d9d0bf' : '#cfc5b3'); p.put(x, y, y >= 69 ? '#1d1f22' : (y % 2 === 0 && x % 2 === 0) ? '#c4baa8' : sh); }
     return p.done();
   }
   function roofBG() {
@@ -218,7 +330,7 @@
   // 장면 플레이어: 배경 + 배우들(학생·교장선생님) + 말풍선 없는 간단한 컷
   function Scene(holder, bgFn) {
     const cv = document.createElement('canvas'); cv.width = 160; cv.height = 100; cv.className = 'cut-cv'; holder.appendChild(cv);
-    const g = cv.getContext('2d'), BG = bgFn();
+    const g = cv.getContext('2d'); let BG = bgFn();
     const actors = [];
     let raf = 0, fx = [];
     function render(now) {
@@ -251,7 +363,7 @@
       });
     }
     function sparkle(x, y, n = 18, cols = ['#ffe08a', '#f0b429', '#fdf8ea']) { if (RM) return; for (let i = 0; i < n; i++) fx.push({ x, y, vx: (Math.random() - .5) * 1.6, vy: -Math.random() * 1.8, c: cols[i % cols.length], t: 0, life: 24 + Math.random() * 16 }); }
-    return { cv, add, walk, sparkle, fit: (w, h) => fitInt(cv, w, h) };
+    return { cv, add, walk, sparkle, setBG: fn => { BG = fn(); }, fit: (w, h) => fitInt(cv, w, h) };
   }
 
   /* ═════════ 3. 층 배치도(계획서 부록 8, 28칸 기준) ═════════ */
@@ -423,5 +535,5 @@
     return cv;
   }
 
-  window.World = { Building, Scene, gateBG, roofBG, FLOORS, floorHTML, Walker, scrollArt, unroll, burst, skillFx, banner, sfx, setSound, get sound() { return SFX.on; }, radar, fitInt, sleep, RM };
+  window.World = { Building, Scene, gateBG, lobbyBG, roofBG, FLOORS, floorHTML, Walker, scrollArt, unroll, burst, skillFx, banner, sfx, setSound, get sound() { return SFX.on; }, radar, fitInt, sleep, RM };
 })();
