@@ -35,7 +35,7 @@
 
   /* ───────── 상태 ───────── */
   let BOOT = null, M = null, S = null, ME = null;
-  const G = { target: null, ri: 0, stage: '2-1', readonly: false, saving: false, dirty: false, savedAt: '', goalSel: null, goalRi: null, field: '전체', q: '', char: null, joint: {}, floor: 0, at: null, move: null, walking: false };
+  const G = { target: null, ri: 0, stage: '2-1', readonly: false, saving: false, dirty: false, savedAt: '', goalSel: null, goalRi: null, field: '전체', q: '', char: null, joint: {}, floor: 0, at: null, move: null, walking: false, ret: null };
   App.state = () => ({ M, S, ME, G, BOOT });
 
   /* ───────── 모자 화면(로그인·엔딩) ───────── */
@@ -349,6 +349,10 @@
     showScreen('game'); topbarH(); if (keep !== true) closeSheet();
     const cur = { floor: 'map', gate: 'map' }[tab] || tab || 'map';
     document.querySelectorAll('#tabs a').forEach(a => { if (a.dataset.tab === cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    // 층의 교실(진로교실·진학 상담실·도서실 등)에서 들어온 화면이면 그 교실로 돌아가는 단추
+    if (!RET_TABS.includes(tab)) G.ret = null;
+    const rb = $('#retbar'); rb.hidden = !G.ret;
+    rb.innerHTML = G.ret ? `<button class="pxbtn sm plain" type="button" id="retBtn">◀ ${G.ret.floor}층 ${esc(G.ret.label)}로 돌아가기</button>` : '';
     const v = $('#view');
     v.dataset.tab = tab || 'map';
     if (tab === 'stage') { if (arg && Core.semKey(arg)) G.stage = arg; v.innerHTML = vStage(G.stage); }
@@ -366,8 +370,10 @@
   // 다시 그린 뒤 보던 위치로. 도트 글자 크기 맞춤(pixel.js crisp)이 바로 뒤 마이크로태스크에서 높이를 바꾸므로 그 뒤에 한 번 더
   function holdY(y, then) { scrollTo(0, y); queueMicrotask(() => { scrollTo(0, y); if (then) then(); }); }
   addEventListener('hashchange', () => route());
+  const RET_TABS = ['goal', 'credits', 'char'];
+  $('#retbar').addEventListener('click', e => { if (!e.target.closest('#retBtn') || !G.ret) return; const r = G.ret; G.ret = null; G.at = r.at; location.hash = '#/floor/' + r.floor; });
   $('#tabs').addEventListener('click', e => { const a = e.target.closest('a'); if (a && a.getAttribute('href') === location.hash) route(); });
-  $('#logout').onclick = async () => { await saveNow(); ME = null; M = S = null; API.logout(); location.hash = '#/'; begin(g => loginFlow(g, { fast: true })); };
+  $('#logout').onclick = async () => { await saveNow(); ME = null; G.ret = null; M = S = null; API.logout(); location.hash = '#/'; begin(g => loginFlow(g, { fast: true })); };
 
   /* ───────── 월드맵 ───────── */
   function stageLabel(k) {
@@ -1049,7 +1055,7 @@
     else if (r.kind === 'save') openHome(r.g, r.label);
     else if (r.kind === 'stairs') openStairs(G.floor);
     else if (r.kind === 'record') openRecord(r.k, r.label);
-    else if (r.href) location.hash = r.href;
+    else if (r.href) { G.ret = { floor: G.floor, at: G.at, label: r.label }; location.hash = r.href; }
   }
   $('#view').addEventListener('click', e => {
     const room = e.target.closest('.fp-room.on'); if (room) { handleRoom(room); return; }

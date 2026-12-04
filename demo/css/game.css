@@ -293,3 +293,8 @@ button.chip{min-width:44px;justify-content:center}
   .topbar{flex-wrap:nowrap;gap:8px}
   .hud-exp .bar{width:60px}
 }
+
+/* 층의 교실에서 들어온 화면: 그 교실로 돌아가기 */
+.retbar{max-width:1240px;margin:0 auto;padding:0 max(20px,env(safe-area-inset-left)) 6px}
+.retbar[hidden]{display:none}
+.retbar .pxbtn{min-height:44px}
