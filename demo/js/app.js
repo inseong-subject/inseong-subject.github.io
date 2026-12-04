@@ -351,8 +351,12 @@
     document.querySelectorAll('#tabs a').forEach(a => { if (a.dataset.tab === cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     // 층의 교실(진로교실·진학 상담실·도서실 등)에서 들어온 화면이면 그 교실로 돌아가는 단추
     if (!RET_TABS.includes(tab)) G.ret = null;
-    const rb = $('#retbar'); rb.hidden = !G.ret;
-    rb.innerHTML = G.ret ? `<button class="pxbtn sm plain" type="button" id="retBtn">◀ ${G.ret.floor}층 ${esc(G.ret.label)}로 돌아가기</button>` : '';
+    // 교실에서 오지 않았어도(위쪽 단추로 왔어도) 지금 층 배치도로 돌아가는 단추
+    const mapBack = !G.ret && G.char && G.char.g && (['goal', 'credits', 'stage'].includes(tab) || (tab === 'char' && arg !== 'new'));
+    const rb = $('#retbar'); rb.hidden = !G.ret && !mapBack;
+    const bf = G.floor || floorOf(G.stage);
+    rb.innerHTML = G.ret ? `<button class="pxbtn sm plain" type="button" id="retBtn">◀ ${G.ret.floor}층 ${esc(G.ret.label)}로 돌아가기</button>`
+      : mapBack ? `<button class="pxbtn sm plain" type="button" id="retBtn">◀ ${bf === 6 ? '옥상으로' : `학교 지도 ${bf}층으로`} 돌아가기</button>` : '';
     const v = $('#view');
     v.dataset.tab = tab || 'map';
     if (tab === 'stage') { if (arg && Core.semKey(arg)) G.stage = arg; v.innerHTML = vStage(G.stage); }
@@ -371,7 +375,11 @@
   function holdY(y, then) { scrollTo(0, y); queueMicrotask(() => { scrollTo(0, y); if (then) then(); }); }
   addEventListener('hashchange', () => route());
   const RET_TABS = ['goal', 'credits', 'char'];
-  $('#retbar').addEventListener('click', e => { if (!e.target.closest('#retBtn') || !G.ret) return; const r = G.ret; G.ret = null; G.at = r.at; location.hash = '#/floor/' + r.floor; });
+  $('#retbar').addEventListener('click', e => {
+    if (!e.target.closest('#retBtn')) return;
+    if (!G.ret) { const f = G.floor || floorOf(G.stage); location.hash = f === 6 ? '#/roof' : '#/floor/' + f; return; }
+    const r = G.ret; G.ret = null; G.at = r.at; location.hash = '#/floor/' + r.floor;
+  });
   $('#tabs').addEventListener('click', e => { const a = e.target.closest('a'); if (a && a.getAttribute('href') === location.hash) route(); });
   $('#logout').onclick = async () => { await saveNow(); ME = null; G.ret = null; M = S = null; API.logout(); location.hash = '#/'; begin(g => loginFlow(g, { fast: true })); };
 

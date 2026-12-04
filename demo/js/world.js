@@ -477,9 +477,10 @@
     }
     async function go(to, ms) {
       walking = true; if (!raf) raf = requestAnimationFrame(draw);
-      const from = pos || to, d = Math.hypot(to.x - from.x, to.y - from.y), dur = RM ? 0 : Math.min(1400, Math.max(250, d * (ms || 4)));
+      // 걸어가는 모습이 보여야 어디로 가는지 알 수 있어서, '애니메이션 줄이기' 설정이어도 걷는다(작게 옆으로 움직일 뿐)
+      const from = pos || to, d = Math.hypot(to.x - from.x, to.y - from.y), dur = d < 2 ? 0 : Math.min(2000, Math.max(450, d * (ms || 6)));
       cv.style.transition = `transform ${dur}ms linear`; put(to.x, to.y);
-      await sleep(dur); walking = false; cv.style.transition = ''; requestAnimationFrame(draw);
+      await new Promise(r => setTimeout(r, dur)); walking = false; cv.style.transition = ''; requestAnimationFrame(draw);
     }
     return {
       // 처음 자리: 가운데 계단 앞
@@ -491,6 +492,7 @@
         dir = v ? (s.door.y < pos.y ? 'back' : 'front') : 'side'; flip = !v && s.door.x < pos.x;
         await go(s.door); dir = btn.dataset.side === 'n' ? (v ? 'side' : 'back') : (v ? 'side' : 'front'); flip = v && btn.dataset.side === 'n';
         requestAnimationFrame(draw);
+        await new Promise(r => setTimeout(r, 280));   // 문 앞에서 잠깐 문을 바라본 뒤 들어감
       },
     };
   }
