@@ -448,3 +448,4 @@ button.chip{cursor:pointer;min-height:44px}
   #printArea .slip b{font-size:16pt;letter-spacing:2px}
   #printArea .page{break-after:page}
 }
+.sheet .jmore{font-size:13px;color:var(--sub);white-space:nowrap}

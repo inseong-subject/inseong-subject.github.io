@@ -560,10 +560,13 @@
   function openMajor(id) {
     const m = M.byId[id]; if (!m) return;
     const f = Core.best(M, S, m, null, 'miss');
+    // 졸업 후: 하는 일(앞 8개, 나머지는 노선도·진로 보기에서) + 일하는 곳(기업·산업체, 공공기관) — 2026-12-05 선생님: 화학과 직업이 둘뿐이라 너무 적음
+    const jobs = m.jobs.length ? m.jobs : m.j, JN = 8, more = jobs.length - JN;
+    const where = [['기업', '일하는 곳'], ['공공', '공공기관']].filter(p => m.paths[p[0]]);
     sheet(`<h2>${ic(m.ic, '#24407a', 'x2')} ${esc(m.n)}</h2>
       <div class="chips"><span class="chip tag f-${esc(m.f)}">${esc(FIELD[m.f] || m.f)}</span><span class="chip">${f.missing ? `스킬 ${f.missing}개 더 필요` : f.tot ? '지금 스킬로 전직 가능' : ''}</span></div>
       <p>${esc(m.d || '학과 소개 준비 중이에요.')}</p>
-      <dl>${m.cs.length || m.s.length ? `<dt>대학에서 배우는 것</dt><dd>${(m.cs.length ? m.cs.map(c => c.n) : m.s).map(esc).join(' · ')}</dd>` : ''}${m.jobs.length || m.j.length ? `<dt>졸업 후</dt><dd>${(m.jobs.length ? m.jobs.slice(0, 5) : m.j).map(esc).join(' · ')}</dd>` : ''}${m.fit ? `<dt>이런 학생에게</dt><dd>${esc(m.fit)}</dd>` : ''}</dl>
+      <dl>${m.cs.length || m.s.length ? `<dt>대학에서 배우는 것</dt><dd>${(m.cs.length ? m.cs.map(c => c.n) : m.s).map(esc).join(' · ')}</dd>` : ''}${jobs.length ? `<dt>졸업 후 하는 일</dt><dd>${jobs.slice(0, JN).map(esc).join(' · ')}${more > 0 ? ` <span class="jmore">외 ${more}개</span>` : ''}</dd>` : ''}${where.map(p => `<dt>${p[1]}</dt><dd>${esc(m.paths[p[0]])}</dd>`).join('')}${m.fit ? `<dt>이런 학생에게</dt><dd>${esc(m.fit)}</dd>` : ''}</dl>
       <div class="acts"><a class="pxbtn" href="#/goal/${encodeURIComponent(m.id)}">${ic('route', '#1a1230')} 노선도·진로 보기</a><button class="pxbtn ${G.target === m.id ? 'green' : 'plain'}" type="button" data-act="settarget">${G.target === m.id ? '★ 전직 목표' : '전직 목표로 정하기'}</button></div>
       <p class="src">${srcLine(m)}<br>권장과목은 지원 자격이 아니라 평가 참고예요.</p>`);
     $('#sheetBody').onclick = e => {
@@ -675,7 +678,9 @@
   // 학과 정보 출처 한 줄: '초안(Claude 작성) · 커리어넷 수학과(seq=298) 확인 2026-12-04' → 읽기 쉬운 말로(바로가기 링크는 넣지 않음)
   function srcLine(m) {
     const cn = /커리어넷 (.+?)\(seq=\d+\) 확인 (\d{4}-\d{2}-\d{2})/.exec(m.src || '');
-    return cn ? `출처: 커리어넷(한국직업능력연구원) ‘${esc(cn[1])}’ 학과정보를 바탕으로 짧게 다시 썼어요 · 확인 ${cn[2]}` : `학과 정보: ${esc(m.src || '초안')}`;
+    const add = / 보탬 (\d{4}-\d{2}-\d{2})/.exec(m.src || '');
+    return (cn ? `출처: 커리어넷(한국직업능력연구원) ‘${esc(cn[1])}’ 학과정보를 바탕으로 짧게 다시 썼어요 · 확인 ${cn[2]}` : `학과 정보: ${esc(m.src || '초안')}`)
+      + (cn && add ? `<br>졸업 후 하는 일·일하는 곳은 커리어넷 목록보다 넓게 더 보탰어요(초안) · ${add[1]}` : '');
   }
   function vGoal() {
     const H = Core.hadMap(M, S);
