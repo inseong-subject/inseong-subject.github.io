@@ -214,13 +214,13 @@
     }
     if (resumed && G.readonly) {
       await line(`흥, 또 왔군. 지난번엔 ${floorOf(G.stage)}층(${Core.semName(G.stage)})에 있었지. 이어서 보겠느냐?`, { g, mode: 'idle', wait: false });
-      if (await choose(['이어서 보기 ▶', '처음부터 보기'], g) === 0) return enterSchool();
+      if (await choose(['이어서 보기 ▶', '처음부터 보기'], g) === 0) return enterSchool(true);
     } else if (resumed) {
       await line(`흥, 또 왔군. 지난번엔 ${floorOf(G.stage)}층(${Core.semName(G.stage)})에 있었지. 이어서 하겠느냐?`, { g, mode: 'idle', wait: false });
       const keepNote = ME.last ? ' 이미 낸 결과는 다시 내기 전까지 그대로 남는다.' : '';
       for (;;) {
         const c = await choose(['이어서 하기 ▶', '특정 학기부터 다시 하기', '처음부터 다시 하기'], g);
-        if (c === 0) return enterSchool();
+        if (c === 0) return enterSchool(true);
         if (c === 1) {
           const sems = M.stages.filter(s => Core.isOpen(S, s.key) && s.blocks.length);
           await line('어느 학기부터 다시 고르겠느냐? 그 학기부터 뒤 학기까지 익힌 스킬을 모두 지운다.', { g, mode: 'think', wait: false });
@@ -229,7 +229,7 @@
             const from = sems[k].key, n = resetFrom(from);
             G.stage = from; markDirty(); setMode('happy');
             await line(`${n ? `좋다. ${Core.semName(from)}부터 스킬 ${n}개를 지웠다.` : `${Core.semName(from)}부터는 원래 비어 있었다.`} ${floorOf(from)}층에서 다시 골라 보거라.${keepNote}`, { g });
-            return enterSchool();
+            return enterSchool(true);
           }
         } else {
           await line(`처음부터 하면 익힌 스킬을 모두 지우고 목표 학과도 지운다. 정말 처음부터 하겠느냐?${keepNote}`, { g, mode: 'puzzled', wait: false });
@@ -247,7 +247,7 @@
     await line('옥상에 오르면 지금 스킬로 전직할 수 있는 학과를 보여 주마. 하나로 정해 주지는 않는다. 준비됐느냐?', { g, wait: false });
     await choose(['모험 시작 ▶'], g);
     setMode('happy'); scene.burst(10);
-    enterSchool();
+    enterSchool(true);
   }
   const prevSem = k => Core.SEMS[Math.max(0, Core.semIdx(k) - 1)];
   // from 학기부터 뒤 학기까지 고른 과목 빼기 → 뺀 개수
@@ -307,10 +307,12 @@
   const localKey = () => `iq-prog-${ME.me.학번}-${ME.round || ''}`;
 
   function enterGame(hash) { showScreen('game'); if (location.hash === hash) route(); else location.hash = hash; }
-  // 학교로 들어가기: 캐릭터가 없으면 캐릭터 만들기 → 정문 → (다음부터는) 현관에서 걸어 올라감
-  function enterSchool() {
+  // 학교로 들어가기: 캐릭터가 없으면 캐릭터 만들기 → 정문(교장선생님) → 층.
+  // 로그인해서 들어올 때(fromLogin)는 언제나 정문으로 — 다시 온 학생은 교장선생님이 짧게 맞아 주고 지난번 층으로 올라간다.
+  // 학교 안에서 부를 때(옥상에서 '스킬 바꾸러 가기' 등)는 현관에서 바로 걸어 올라감.
+  function enterSchool(fromLogin) {
     if (!G.char) return enterGame('#/char/new');
-    if (!G.char.g) return enterGame('#/gate');
+    if (!G.char.g || fromLogin) return enterGame('#/gate');
     G.move = { from: 0 }; G.at = null; enterGame('#/floor/' + floorOf(G.stage));
   }
 
@@ -1065,17 +1067,25 @@
       $('.cut-dlg').onclick = done;
     });
     const ask = opts => new Promise(res => { ch.innerHTML = opts.map((o, i) => `<button type="button" class="pxbtn ${i ? 'alt' : ''}" data-i="${i}">${esc(o)}</button>`).join(''); ch.onclick = e => { const b = e.target.closest('[data-i]'); if (b) { e.stopPropagation(); ch.innerHTML = ''; res(+b.dataset.i); } }; const f = ch.querySelector('button'); if (f) f.focus({ preventScroll: true }); });
-    const finish = () => { if (gen !== CUT) return; CUT++; G.char = Object.assign({}, G.char || { c: '', l: 0 }, { g: 1 }); markDirty(); G.move = { from: 0 }; G.at = null; location.hash = '#/floor/2'; };
+    const back = !!(G.char && G.char.g), to = back ? floorOf(G.stage) : 2;   // 다시 온 학생: 짧은 인사 → 지난번 층으로
+    const finish = () => { if (gen !== CUT) return; CUT++; G.char = Object.assign({}, G.char || { c: '', l: 0 }, { g: 1 }); if (!back) markDirty(); G.move = { from: 0 }; G.at = null; location.hash = '#/floor/' + to; };
     $('#cutSkip').onclick = finish;
     const nm = ME.me.이름, c = G.char ? G.char.c : '', job = (Sprites.CLASSES[c] || Sprites.CLASSES['']).job;
-    await sc.walk(me, 56, 70, 1700, 'side'); if (!alive()) return;
+    await sc.walk(me, 56, 70, back ? 1300 : 1700, 'side'); if (!alive()) return;
     pr.pose = 'wave';
-    await say('교장선생님', '어서 와요! 광주인성고에 온 걸 환영해요.'); if (!alive()) return;
-    await ask(['꾸벅, 인사하기']); if (!alive()) return;
-    me.dir = 'front'; me.pose = 'bow'; sfx('bow'); sc.sparkle(64, 70, 12);
-    await say(nm, '안녕하세요!'); await World.sleep(500); if (!alive()) return;
-    me.pose = 'idle'; pr.pose = 'bow'; await World.sleep(650); pr.pose = 'idle';
-    await say('교장선생님', c ? `${nm} 학생, ${FIELD[c]} ${job}의 길을 꿈꾸는군요! 2층부터 한 층씩 올라가며 스킬을 익히고, 옥상에서 만나요.` : `${nm} 학생, 아직 계열을 안 정했군요. 괜찮아요. 2층부터 한 층씩 올라가다 보면 길이 보일 거예요. 옥상에서 만나요!`); if (!alive()) return;
+    if (back) {
+      await say('교장선생님', `${nm} 학생, 다시 왔군요! 반가워요.`); if (!alive()) return;
+      me.dir = 'front'; me.pose = 'bow'; sfx('bow'); sc.sparkle(64, 70, 10); await World.sleep(500); if (!alive()) return;
+      me.pose = 'idle'; pr.pose = 'idle';
+      await say('교장선생님', `지난번에 이어서 ${to}층, ${Core.semName(G.stage)} 교실부터 ${G.readonly ? '둘러봐요' : '해요'}. 옥상에서 기다릴게요!`); if (!alive()) return;
+    } else {
+      await say('교장선생님', '어서 와요! 광주인성고에 온 걸 환영해요.'); if (!alive()) return;
+      await ask(['꾸벅, 인사하기']); if (!alive()) return;
+      me.dir = 'front'; me.pose = 'bow'; sfx('bow'); sc.sparkle(64, 70, 12);
+      await say(nm, '안녕하세요!'); await World.sleep(500); if (!alive()) return;
+      me.pose = 'idle'; pr.pose = 'bow'; await World.sleep(650); pr.pose = 'idle';
+      await say('교장선생님', c ? `${nm} 학생, ${FIELD[c]} ${job}의 길을 꿈꾸는군요! 2층부터 한 층씩 올라가며 스킬을 익히고, 옥상에서 만나요.` : `${nm} 학생, 아직 계열을 안 정했군요. 괜찮아요. 2층부터 한 층씩 올라가다 보면 길이 보일 거예요. 옥상에서 만나요!`); if (!alive()) return;
+    }
     await ask(['학교로 들어가기 ▶']); if (!alive()) return;
     pr.pose = 'wave'; me.dir = 'back';
     // 왼쪽 뾰족 아치(중앙 현관)로 들어가기
@@ -1084,7 +1094,7 @@
     await sc.walk(me, 50, 40, 700, 'back'); clearInterval(fade); sfx('door'); if (!alive()) return;
     // 현관 안(로비) → 왼쪽 안쪽 계단으로
     sc.setBG(World.lobbyBG); pr.hidden = true; Object.assign(me, { x: 72, y: 74, alpha: 1, dir: 'back', pose: 'idle' });
-    say('안내', '중앙 현관이에요. 안쪽 계단으로 올라가면 2층, 1학년 교실이 나와요.');
+    say('안내', back ? `중앙 현관이에요. 안쪽 계단으로 ${to}층까지 올라가요.` : '중앙 현관이에요. 안쪽 계단으로 올라가면 2층, 1학년 교실이 나와요.');
     await World.sleep(400); await sc.walk(me, 38, 38, 1900, 'back'); if (!alive()) return;
     fade = setInterval(() => { me.alpha = Math.max(0, (me.alpha == null ? 1 : me.alpha) - 0.06); }, 50);
     await sc.walk(me, 38, 30, 700, 'back'); clearInterval(fade); sfx('step');
