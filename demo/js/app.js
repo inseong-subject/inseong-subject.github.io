@@ -511,8 +511,8 @@
       <p class="src">과목 소개: ${esc(x.src || '2022 개정 교육과정 기준 초안')}</p>`, null, 'card');
     $('#sheetBody').onclick = e => {
       const t = e.target.closest('[data-act="toggle"]');
-      if (t) { const bk = fromBlock && G.back; closeSheet(); doToggle(k, c, !!bk); if (bk) openBlock(bk.k, bk.bid, bk.roomLabel); return; }
-      if (e.target.closest('[data-act="back"]')) { const bk = G.back; openBlock(bk.k, bk.bid, bk.roomLabel); return; }
+      if (t) { const bk = fromBlock && G.back; closeSheet(); doToggle(k, c, !!bk); if (bk) openBlock(bk.k, bk.bid, bk.roomLabel, { y: bk.y, c }); return; }
+      if (e.target.closest('[data-act="back"]')) { const bk = G.back; openBlock(bk.k, bk.bid, bk.roomLabel, { y: bk.y, c }); return; }
       const mj = e.target.closest('[data-major]'); if (mj) openMajor(mj.dataset.major);
     };
   }
@@ -1322,7 +1322,8 @@
       <span class="nm">${esc(c)}</span><small>${why || `${esc(x.g)} · ${tier} ${esc(x.t)}`}</small>
       ${goal ? '<i class="tg goal">목표</i>' : fset.has(c) ? '<i class="tg fld">계열</i>' : ''}</button>`;
   }
-  function openBlock(k, bid, roomLabel) {
+  // ret: 스킬 설명에서 돌아올 때 { y: 보던 스크롤 자리, c: 방금 본 스킬 } → 목록 맨 위로 튀지 않고 그 자리 그대로
+  function openBlock(k, bid, roomLabel, ret) {
     const s = M.st[k], b = s && s.blocks.find(x => x.id === bid); if (!b) return;
     const on = Core.picksOfBlock(S, b), tgt = G.target && M.byId[G.target], tf = tgt ? Core.fit(M, S, tgt, G.ri) : null;
     const goalSet = new Set(tf ? tf.core.concat(tf.rec).map(x => x.c).concat(tf.nof.flatMap(gg => gg.from)) : []);
@@ -1335,7 +1336,17 @@
       <div class="skills">${b.items.map(c => skillSlot(k, b, c, goalSet.has(c), fset)).join('')}</div>
       <p class="note">스킬을 누르면 설명 두루마리가 펼쳐져요. ★ 일반 · ★★ 진로 · ◆ 융합 선택${fset.size ? ' · ‘계열’ = 내 계열 학과들이 권하는 스킬' : ''}${tgt ? ' · ‘목표’ = 목표 학과에 필요한 스킬' : ''}</p>
       ${G.readonly ? '<div class="box info">지금은 둘러보기만 할 수 있어요.</div>' : ''}`, () => { G.back = null; }, 'wide');
-    $('#sheetBody').onclick = e => { const t = e.target.closest('.sk'); if (t) openCourse(k, t.dataset.course, true); };
+    const body = $('#sheetBody');
+    if (ret) {
+      body.scrollTop = ret.y || 0;
+      const el = ret.c && body.querySelector(`.sk[data-course="${CSS.escape(ret.c)}"]`);
+      if (el) {
+        const r = el.getBoundingClientRect(), v = body.getBoundingClientRect();
+        if (r.top < v.top || r.bottom > v.bottom) body.scrollTop += r.top < v.top ? r.top - v.top - 12 : r.bottom - v.bottom + 12;
+        setTimeout(() => { if (el.isConnected) el.focus({ preventScroll: true }); }, 40);
+      }
+    }
+    body.onclick = e => { const t = e.target.closest('.sk'); if (t) { if (G.back) G.back.y = body.scrollTop; openCourse(k, t.dataset.course, true); } };
   }
   function openRecord(k, label) {
     const sc = Core.semCourses(M, S, k);

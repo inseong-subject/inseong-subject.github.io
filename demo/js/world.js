@@ -657,7 +657,7 @@
       const r = k === 'cstair' ? roles.__stair : roles[nm];
       if (!r) return `<div class="fp-room k-${k}" style="--u:${u}"><span>${esc(nm)}</span></div>`;
       return `<button type="button" class="fp-room k-${k} on r-${r.kind} ${r.state || ''}" style="--u:${u}" data-room="${esc(k === 'cstair' ? '__stair' : nm)}" data-side="${side}">
-        ${r.no ? `<i class="no">${r.no}</i>` : ''}<span class="rn">${esc(r.label || nm)}</span>${r.sub ? `<small>${r.sub}</small>` : ''}${r.badge ? `<b class="bd">${r.badge}</b>` : ''}</button>`;
+        ${r.no ? `<i class="no">${r.no}</i>` : ''}<span class="fp-rn">${esc(r.label || nm)}</span>${r.sub ? `<small>${r.sub}</small>` : ''}${r.badge ? `<b class="bd">${r.badge}</b>` : ''}</button>`;
     };
     return `<div class="fplan" data-floor="${n}">
       <div class="fp-row fp-n">${F.n.map(c => cell(c, 'n')).join('')}</div>

@@ -154,7 +154,7 @@ body.cine #tabs{display:none}
 /* 누를 수 있는 교실 */
 .fp-room.on{min-width:64px;cursor:pointer;color:var(--ink);font-size:13px;z-index:1;background:var(--paper);
   box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 6px var(--gold);animation:glow 1.6s steps(2) infinite}
-.fp-room.on .rn{font-size:14px;line-height:1.2}
+.fp-room.on .fp-rn{font-size:14px;line-height:1.2}
 .fp-room.on small{font-size:11px;color:var(--sub)}
 .fp-room.on .no{position:absolute;top:3px;left:3px;font-style:normal;font-family:'Galmuri14',monospace;font-size:13px;background:var(--ink);color:var(--gold-l);padding:0 4px;line-height:18px}
 .fp-room.on .bd{position:absolute;top:3px;right:3px;font-weight:400;font-size:11px;background:var(--gold);color:var(--ink);padding:0 4px;line-height:16px}
@@ -164,17 +164,17 @@ body.cine #tabs{display:none}
 .fp-room.r-skill.part .bd{background:var(--warn);color:#fff}
 .fp-room.r-skill.wait{background:#dcd8cf;animation:none;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 6px #8a8478}
 .fp-room.r-skill.wait .bd{background:#5a5468;color:#fff}
-.fp-room.r-skill.wait .rn,.fp-room.r-skill.wait small{color:#5a5468}
+.fp-room.r-skill.wait .fp-rn,.fp-room.r-skill.wait small{color:#5a5468}
 .fp-room.r-record.lock{background:#d9d6ce;animation:none;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 6px #8a8478;background-image:repeating-linear-gradient(135deg,transparent 0 8px,rgba(90,84,104,.12) 8px 16px)}
 .fp-room.r-record.lock .bd{background:#5a5468;color:#fff}
-.fp-room.r-record.lock .rn,.fp-room.r-record.lock small{color:#4a4458}
+.fp-room.r-record.lock .fp-rn,.fp-room.r-record.lock small{color:#4a4458}
 .fp-room.r-skill.done,.fp-room.r-info.done,.fp-room.r-record{background:#c7f2d6;animation:none;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 6px var(--ok)}
 .fp-room.r-skill.done .bd,.fp-room.r-info .bd{background:var(--ok);color:#fff}
 .fp-room.r-joint{background:#e3dcff;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 6px #8f86e0}
 .fp-room.r-save{background:repeating-linear-gradient(90deg,#e6cfa8 0 14px,#dcc39a 14px 16px);animation:none;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 8px #1f5d9e}
 .fp-room.r-link{background:#dfe8ff;animation:none;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 6px #6f86c4}
 .fp-room.r-stairs{background:repeating-linear-gradient(0deg,#ffe08a 0 6px,#f0b429 6px 9px);animation:glow 1.2s steps(2) infinite}
-.fp-room.r-stairs .rn{background:var(--ink);color:var(--gold-l);padding:1px 4px}
+.fp-room.r-stairs .fp-rn{background:var(--ink);color:var(--gold-l);padding:1px 4px}
 .fp-room.r-stairs small{color:var(--ink);background:#fff8;padding:0 3px}
 @keyframes glow{50%{box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 6px var(--gold-l)}}
 .walker{position:absolute;left:0;top:0;width:32px;height:48px;z-index:3;pointer-events:none;will-change:transform}
