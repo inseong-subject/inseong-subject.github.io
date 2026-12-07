@@ -187,13 +187,14 @@
       place(n, x = 76) { st.x = x; st.y = floorY(n); kick(); },
       mark(n, col) { st.mark[n] = col; kick(); },
       // n층 → m층 계단으로 걸어 오르내리기(가운데 계단 탑)
-      async climb(n, m) {
-        if (!RM) { await tween(76, st.y, 200, 'back'); }
+      // per: 한 층 오르는 데 걸리는 시간(정문에서 처음 들어올 때는 느긋하게 800)
+      async climb(n, m, per = 520) {
+        if (!RM) { await tween(76, st.y, per > 520 ? 300 : 200, 'back'); }
         const dir = m > n ? 'back' : 'front';
-        for (let k = n; k !== m; k += m > n ? 1 : -1) { const nx = k + (m > n ? 1 : -1); await tween(76, floorY(nx), 520, dir); if (SFX.on) sfx('step'); }
+        for (let k = n; k !== m; k += m > n ? 1 : -1) { const nx = k + (m > n ? 1 : -1); await tween(76, floorY(nx), per, dir); if (SFX.on) sfx('step'); }
         st.dir = 'front'; kick();
       },
-      async enterFrom(outsideX = 30) { st.x = outsideX; st.y = 92; st.dir = 'side'; kick(); await tween(76, 92, 900, 'side'); await tween(76, floorY(1), 400, 'back'); st.dir = 'front'; kick(); },
+      async enterFrom(outsideX = 30, slow = 1) { st.x = outsideX; st.y = 92; st.dir = 'side'; kick(); await tween(76, 92, 900 * slow, 'side'); await tween(76, floorY(1), 400 * slow, 'back'); st.dir = 'front'; kick(); },
       fit(maxW, maxH) { return fitInt(cv, maxW, maxH); },
       floorRect(n) { return n === 6 ? { y: 10, h: 12 } : { y: fTop(n), h: 16 }; },
       size: { w: BW, h: BH },
@@ -532,7 +533,7 @@
     let sel = -1, parts = [], fireHi = null, fireAt = -1;
     const fc = document.createElement('canvas'); fc.width = 16; fc.height = 16; const fg = fc.getContext('2d', { willReadFrequently: true });
     function move(a, x1, y1, dir, then) {
-      const ms = RM ? 0 : 1800 * Math.hypot(x1 - a.x, y1 - a.y) / Math.max(1, FULL);
+      const ms = RM ? 0 : 2500 * Math.hypot(x1 - a.x, y1 - a.y) / Math.max(1, FULL);   // 앞까지 2.5초(빠르다는 말씀에 1.8초에서 늦춤)
       a.mv = { x0: a.x, y0: a.y, x1, y1, t0: performance.now(), ms, then }; a.dir = dir; a.pose = 'idle';
     }
     function arrive(a, look) {

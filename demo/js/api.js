@@ -46,17 +46,19 @@
     const save = s => LS.set('iq-demo', s);
     // 가짜 반 학생들의 제출(처음 한 번 만듦)
     async function fakeSubs() {
-      const s = store(); if (s.fake >= 2) return s;   // 2: 전직 학과가 든 가짜 제출(2026-12-05)로 한 번 다시 만듦
+      const s = store(); if (s.fake >= 4) return s;   // 2: 전직 학과가 든 가짜 제출(2026-12-05), 3·4: 빈 칸 없이 다 채운 제출(담임 확인서 체험, 2026-12-07)로 한 번 다시 만듦
       const sd = await getSeed(), M = Core.buildModel(sd, { year: 2026 });
       roster().forEach((r, i) => {
         if (r.번호 % 4 === 0 || r.학번 === '10101' || r.학번 === '20101') return;
         const m = M.majors[(r.반 * 7 + r.번호 * 5) % M.majors.length];
         const T = Core.makeState(M, {});
         T.picks = Core.routePicks(M, T, m, 0).picks;
+        // 남은 칸은 블록 안에서 학생마다 다른 순서로 채움(실제 낸 제출처럼 빈 칸 없이). 국·수·영은 뒤로 미뤄 기준(81학점)을 넘지 않게
+        M.stages.forEach(st => { if (Core.isOpen(T, st.key)) st.blocks.forEach(b => { const n = b.items.length; const order = b.items.map((_, j) => b.items[(j + r.번호 * 3) % n]).sort((x, y) => Core.BASIC.includes((M.C[x] || {}).g) - Core.BASIC.includes((M.C[y] || {}).g)); for (let j = 0; j < n && Core.picksOfBlock(T, b).length < b.pick; j++) { const c = order[j]; if (Core.canPick(M, T, st.key, c).ok) T.picks.add(`${st.key}|${c}`); } }); });
         const day = `2026-12-0${(r.번호 % 3) + 1}T${pad(9 + r.번호 % 8)}:${pad((r.번호 * 13) % 60)}:00`;
         s.subs[r.학번] = [{ 회차: '1차 선택', at: day, sems: Core.toSems(M, T), top: m.n, char: Object.assign({ c: m.f, l: r.번호 % 4, g: 1 }, r.번호 % 3 ? { j: m.id } : {}), joint: r.번호 % 5 === 1 ? '3학년 1학기 인공지능 기초(3)' : '' }];
       });
-      s.fake = 2; save(s); return s;
+      s.fake = 4; save(s); return s;
     }
     const tokens = { student: null, staff: null };
     async function call(a, p) {

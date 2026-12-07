@@ -1102,12 +1102,13 @@
       hint(-1);
     };
     // 고르기: 앞에 나온 친구가 내 캐릭터. 모습을 아직 안 바꿨으면 그 친구 모습이 그대로 내 모습
+    const going = () => { const b = $('#cGo'); return !!(b && b.dataset.going); };   // 모험 시작을 누른 뒤 정문으로 넘어가는 동안엔 못 바꿈
     const pick = c => {
-      const i = CAMP.indexOf(c); if (i < 0) return;
+      const i = CAMP.indexOf(c); if (i < 0 || going()) return;
       if (!d.lset && !(d.pick && d.c === c)) d.l = CAMP_LOOK[i];
       d.c = c; d.pick = true; sfx('select'); camp.select(i, d.l); paint();
     };
-    const setLook = l => { d.l = l; d.lset = true; sfx('select'); camp.setLook(CAMP.indexOf(d.c), d.l); paint(); };
+    const setLook = l => { if (going()) return; d.l = l; d.lset = true; sfx('select'); camp.setLook(CAMP.indexOf(d.c), d.l); paint(); };
     paint(); Pixel.hydrate($('.charx'));
     $('.charx').onclick = e => {
       const cb = e.target.closest('[data-cls]'), lb = e.target.closest('[data-look]'), pb = e.target.closest('[data-pants]');
@@ -1117,8 +1118,12 @@
       const sk = e.target.closest('[data-course]'); if (sk) { openCourse(sk.dataset.sem, sk.dataset.course); return; }
       if (e.target.closest('#cGo') && d.pick) {
         const first = !G.char || !G.char.g;
-        G.char = Object.assign({}, G.char || {}, { c: d.c, l: d.l, g: G.char ? G.char.g || 0 : 0 }); G.cdraft = null; charFit = null;   // 다른 표시(안내를 봤는지 등)는 그대로 markDirty(); hud(); sfx('levelup');
-        location.hash = first ? '#/gate' : '#/floor/' + (G.floor || floorOf(G.stage));
+        const go = $('#cGo'); if (go.dataset.going) return; go.dataset.going = '1'; go.disabled = true;
+        G.char = Object.assign({}, G.char || {}, { c: d.c, l: d.l, g: G.char ? G.char.g || 0 : 0 }); G.cdraft = null;   // 다른 표시(안내를 봤는지 등)는 그대로
+        markDirty(); hud(); sfx('levelup');
+        // 처음 시작: 고른 친구가 한 번 더 기뻐하는 걸 잠깐 보고 정문으로(바로 넘어가 너무 빠르다는 선생님 말씀, 2026-12-07)
+        if (first) camp.select(CAMP.indexOf(d.c), d.l);
+        setTimeout(() => { if (!go.isConnected) return; charFit = null; location.hash = first ? '#/gate' : '#/floor/' + (G.floor || floorOf(G.stage)); }, first ? 1400 : 0);
       }
     };
   }
@@ -1161,10 +1166,12 @@
     const me = sc.add({ kind: 'student', me: meSprite(), x: -18, y: 70, dir: 'side' });
     const pr = sc.add({ kind: 'principal', x: 92, y: 68, pose: 'idle' });
     const sayEl2 = $('#cutSay'), who = $('#cutWho'), ch = $('#cutCh');
+    // 읽고 보는 틈: 움직임 줄이기 설정이어도 줄이지 않는다(글을 읽을 시간은 필요하니까)
+    const pause = ms => new Promise(r => setTimeout(r, ms));
     const say = (w, t) => new Promise(res => {
       who.textContent = w; sayEl2.textContent = ''; let i = 0; const ln = [...t];
       const done = () => { clearInterval(iv); sayEl2.textContent = t; $('.cut-dlg').onclick = null; res(); };
-      const iv = setInterval(() => { if (!alive()) { clearInterval(iv); return; } sayEl2.textContent += ln[i++] || ''; if (i >= ln.length) done(); }, RM ? 1 : 32);
+      const iv = setInterval(() => { if (!alive()) { clearInterval(iv); return; } sayEl2.textContent += ln[i++] || ''; if (i >= ln.length) done(); }, RM ? 1 : 50);
       $('.cut-dlg').onclick = done;
     });
     const ask = opts => new Promise(res => { ch.innerHTML = opts.map((o, i) => `<button type="button" class="pxbtn ${i ? 'alt' : ''}" data-i="${i}">${esc(o)}</button>`).join(''); ch.onclick = e => { const b = e.target.closest('[data-i]'); if (b) { e.stopPropagation(); ch.innerHTML = ''; res(+b.dataset.i); } }; const f = ch.querySelector('button'); if (f) f.focus({ preventScroll: true }); });
@@ -1172,33 +1179,40 @@
     const finish = () => { if (gen !== CUT) return; CUT++; G.char = Object.assign({}, G.char || { c: '', l: 0 }, { g: 1 }); if (!back) markDirty(); G.move = { from: 0 }; G.at = null; location.hash = '#/floor/' + to; };
     $('#cutSkip').onclick = finish;
     const nm = ME.me.이름, c = G.char ? G.char.c : '', job = (Sprites.CLASSES[c] || Sprites.CLASSES['']).job;
-    await sc.walk(me, 56, 70, back ? 1300 : 1700, 'side'); if (!alive()) return;
+    await sc.walk(me, 56, 70, back ? 2000 : 2600, 'side'); if (!alive()) return;
+    await pause(300); if (!alive()) return;
     pr.pose = 'wave';
     if (back) {
       await say('교장선생님', `${nm} 학생, 다시 왔군요! 반가워요.`); if (!alive()) return;
-      me.dir = 'front'; me.pose = 'bow'; sfx('bow'); sc.sparkle(64, 70, 10); await World.sleep(500); if (!alive()) return;
+      me.dir = 'front'; me.pose = 'bow'; sfx('bow'); sc.sparkle(64, 70, 10); await pause(1000); if (!alive()) return;
       me.pose = 'idle'; pr.pose = 'idle';
       await say('교장선생님', `지난번에 이어서 ${to}층, ${Core.semName(G.stage)} 교실부터 ${G.readonly ? '둘러봐요' : '해요'}. 옥상에서 기다릴게요!`); if (!alive()) return;
     } else {
       await say('교장선생님', '어서 와요! 광주인성고에 온 걸 환영해요.'); if (!alive()) return;
       await ask(['꾸벅, 인사하기']); if (!alive()) return;
       me.dir = 'front'; me.pose = 'bow'; sfx('bow'); sc.sparkle(64, 70, 12);
-      await say(nm, '안녕하세요!'); await World.sleep(500); if (!alive()) return;
-      me.pose = 'idle'; pr.pose = 'bow'; await World.sleep(650); pr.pose = 'idle';
+      await say(nm, '안녕하세요!'); await pause(1000); if (!alive()) return;
+      me.pose = 'idle'; pr.pose = 'bow'; await pause(1100); if (!alive()) return; pr.pose = 'idle'; await pause(300); if (!alive()) return;
       await say('교장선생님', c ? `${nm} 학생, ${FIELD[c]} ${job}의 길을 꿈꾸는군요! 2층부터 한 층씩 올라가며 스킬을 익히고, 옥상에서 만나요.` : `${nm} 학생, 아직 계열을 안 정했군요. 괜찮아요. 2층부터 한 층씩 올라가다 보면 길이 보일 거예요. 옥상에서 만나요!`); if (!alive()) return;
     }
     await ask(['학교로 들어가기 ▶']); if (!alive()) return;
     pr.pose = 'wave'; me.dir = 'back';
     // 왼쪽 뾰족 아치(중앙 현관)로 들어가기
-    await sc.walk(me, 50, 52, 1300, 'back'); if (!alive()) return;
-    let fade = setInterval(() => { me.alpha = Math.max(0, (me.alpha == null ? 1 : me.alpha) - 0.06); }, 50);
-    await sc.walk(me, 50, 40, 700, 'back'); clearInterval(fade); sfx('door'); if (!alive()) return;
+    await pause(400); if (!alive()) return;
+    await sc.walk(me, 50, 52, 2000, 'back'); if (!alive()) return;
+    let fade = setInterval(() => { me.alpha = Math.max(0, (me.alpha == null ? 1 : me.alpha) - 0.05); }, 50);
+    await sc.walk(me, 50, 40, 1000, 'back'); clearInterval(fade); sfx('door'); if (!alive()) return;
+    await pause(400); if (!alive()) return;
     // 현관 안(로비) → 왼쪽 안쪽 계단으로
     sc.setBG(World.lobbyBG); pr.hidden = true; Object.assign(me, { x: 72, y: 74, alpha: 1, dir: 'back', pose: 'idle' });
-    say('안내', back ? `중앙 현관이에요. 안쪽 계단으로 ${to}층까지 올라가요.` : '중앙 현관이에요. 안쪽 계단으로 올라가면 2층, 1학년 교실이 나와요.');
-    await World.sleep(400); await sc.walk(me, 38, 38, 1900, 'back'); if (!alive()) return;
-    fade = setInterval(() => { me.alpha = Math.max(0, (me.alpha == null ? 1 : me.alpha) - 0.06); }, 50);
-    await sc.walk(me, 38, 30, 700, 'back'); clearInterval(fade); sfx('step');
+    // 안내 글은 걸어가는 동안 나오고, 다 나온 뒤에도 1.5초는 읽을 틈을 두고 계단으로 사라진다
+    let shown = 0; const said = say('안내', back ? `중앙 현관이에요. 안쪽 계단으로 ${to}층까지 올라가요.` : '중앙 현관이에요. 안쪽 계단으로 올라가면 2층, 1학년 교실이 나와요.').then(() => { shown = Date.now(); });
+    await pause(800); if (!alive()) return;
+    await sc.walk(me, 38, 38, 2800, 'back'); if (!alive()) return;
+    await said; await pause(Math.max(0, shown + 1500 - Date.now())); if (!alive()) return;
+    fade = setInterval(() => { me.alpha = Math.max(0, (me.alpha == null ? 1 : me.alpha) - 0.05); }, 50);
+    await sc.walk(me, 38, 30, 1000, 'back'); clearInterval(fade); sfx('step');
+    await pause(300); if (!alive()) return;
     finish();
   }
 
@@ -1313,7 +1327,7 @@
     const mv = G.move; G.move = null;
     if (mv && !RM) {
       const from = mv.from;
-      if (from === 0) { FB.place(1, 30); pan(1, 0); FB.focus(0); G.walking = true; await FB.enterFrom(30); if (n > 1) { pan(n, 520 * (n - 1)); await FB.climb(1, n); } G.walking = false; }
+      if (from === 0) { FB.place(1, 30); pan(1, 0); FB.focus(0); G.walking = true; await FB.enterFrom(30, 1.5); if (n > 1) { pan(n, 800 * (n - 1) + 300); await FB.climb(1, n, 800); } G.walking = false; }
       else { FB.place(from === 6 ? 5 : from); pan(from, 0); FB.focus(0); G.walking = true; pan(n, 520 * Math.abs(n - from)); await FB.climb(from === 6 ? 5 : from, n); G.walking = false; }
       if (!strip.isConnected) return;
       FB.focus(n); World.banner(`${n}층`, FLOOR_T[n]); sfx('levelup');
