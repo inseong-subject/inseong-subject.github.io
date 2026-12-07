@@ -102,7 +102,16 @@
     $('#pEach').onclick = () => printEach(list, round, M);
     $('#csv').onclick = () => download(`${ST.grade}학년${ST.cls}반_선택결과.csv`, [['번호', '이름', '제출시각', ...SEM4.map(Core.semName), '열린 길', '계열', '전직 학과', '공동 교육과정']].concat(list.map(s => [s.번호, s.이름, s.sub ? s.sub.at : '', ...SEM4.map(k => semList(s.sub && s.sub.sems, k).join('/') || (s.sub ? fxText(M, k) : '')), s.sub ? s.sub.top || '' : '', s.sub && s.sub.char ? FN[s.sub.char.c] || '' : '', s.sub ? jobName(M, s.sub.char) : '', s.sub ? s.sub.joint || '' : ''])));
   }
-  function doPrint(html) { $('#printArea').innerHTML = html; setTimeout(() => window.print(), 50); }
+  // 인쇄 칸에 그림(학교 교표)이 있으면 다 불러온 뒤 인쇄(못 불러오면 그림만 빼고)
+  async function doPrint(html) {
+    const area = $('#printArea'); area.innerHTML = html;
+    await Promise.all([...area.querySelectorAll('img')].map(im => new Promise(r => {
+      const bad = () => { im.remove(); r(); };
+      if (im.complete) return im.naturalWidth ? r() : bad();
+      im.onload = r; im.onerror = bad; setTimeout(r, 3000);
+    })));
+    setTimeout(() => window.print(), 50);
+  }
   function printClass(list, round, M) {
     const today = new Date();
     doPrint(`<h1>${ST.grade}학년 ${ST.cls}반 선택과목 결과 (${Core.schoolYear()}학년도 · ${esc(round)})</h1><p>뽑은 날: ${today.getFullYear()}.${today.getMonth() + 1}.${today.getDate()} · 제출 ${list.filter(s => s.sub).length}/${list.length}명 · 밑줄 굵은 글자 = 앞 회차와 바뀐 과목</p>
@@ -117,7 +126,8 @@
   }
   /* 학생별 선택과목 확인서(담임 출력물, A4 세로 한 장, 2026-12-07 선생님 요청 시안)
    * 교과(군) × 학년·학기 표에 학교 지정 / 학생이 고른 과목(굵게)과 일반·진로·융합, 학점을 넣고
-   * 아래 줄에 학기마다 지정·선택(일반·진로·융합) 학점, 그 밑에 기준 확인·진로·학생 자기 확인·학부모 확인란 */
+   * 아래 줄에 학기마다 지정·선택(일반·진로·융합) 학점, 그 밑에 기준 확인·학생 자기 확인·학부모 확인란
+ * 2026-12-07 선생님 의견: 가정통신문처럼 위에 학교 교표·학교 이름, 희망 진로 칸과 맨 아래 ※ 문장은 뺌, 확인 문구는 '~습니다' */
   const SHEET_ROWS = [['국어', ['국어']], ['수학', ['수학']], ['영어', ['영어']], ['사회(역사·도덕 포함)', ['사회']], ['과학', ['과학']], ['체육', ['체육']], ['예술', ['예술']], ['정보·제2외국어·교양', null]];
   const TYPE_TAG = { 공통: '공', 진로: '진', 융합: '융' };
   const ALL6 = ['1-1', '1-2', '2-1', '2-2', '3-1', '3-2'];
@@ -149,9 +159,8 @@
     const tot = {}; ALL6.forEach(k => { tot[k] = cr.sems[k] ? cr.sems[k].got : 0; });
     const empty = ALL6.reduce((a, k) => a + (cr.sems[k] ? cr.sems[k].empty : 0), 0);
     const ok = b => `<b class="ps-ok">${b ? '✔' : '✖'}</b>`;
-    const ch = s.sub.char || {}, job = jobName(M, ch), top = (s.sub.top || '').split('/').filter(Boolean).slice(0, 3);
     return `<div class="psheet">
-      <div class="ps-top"><span>광주인성고등학교</span><span>${Core.schoolYear()}학년도 · ${esc(round)}</span></div>
+      <div class="ps-hd"><img class="ps-logo" src="img/school-logo.png" alt=""><span class="ps-sch">광주인성고등학교</span><span class="ps-meta">${Core.schoolYear()}학년도 · ${esc(round)}<br>${day}</span></div>
       <h1>선택과목 신청 확인서</h1>
       <table class="ps-me"><tbody><tr><th>학년</th><td>${ST.grade}</td><th>반</th><td>${ST.cls}</td><th>번호</th><td>${s.번호}</td><th>이름</th><td class="ps-nm">${esc(s.이름)}</td><th>제출</th><td>${fmtTime(s.sub.at)}</td></tr></tbody></table>
       <h2>1. 학년·학기별 과목과 이수 학점</h2>
@@ -160,28 +169,24 @@
         <tr>${ALL6.map(k => `<th>${k[2]}학기</th>`).join('')}</tr></thead>
         <tbody>${body}</tbody>
         <tfoot>${frow('학교 지정', foot.fixed)}${frow('선택 · 일반', foot.일반)}${frow('선택 · 진로', foot.진로)}${frow('선택 · 융합', foot.융합)}${frow('학기 학점', tot, 'ps-tt')}</tfoot></table>
-      <p class="ps-lg"><span class="ps-c ps-fx">보통 글씨</span> = 학교 지정 &nbsp; <span class="ps-c ps-pk">굵은 글씨</span> = 학생이 고른 과목 &nbsp; <i class="ps-tg">진</i> 진로 선택 &nbsp; <i class="ps-tg">융</i> 융합 선택 &nbsp; <i class="ps-tg">공</i> 공통 &nbsp; 표시 없음 = 일반 선택 &nbsp; 숫자 = 학점${s.prev ? ' &nbsp; <span class="ps-c ps-chg">밑줄</span> 지난 회차와 바뀐 과목' : ''}<br>1학년 교양(○·○ 중 택1)은 이미 들었거나 듣는 중인 과목이에요. 창의적 체험활동 ${cr.std.activity || 18}학점은 따로예요.</p>
+      <p class="ps-lg"><span class="ps-c ps-fx">보통 글씨</span> = 학교 지정 &nbsp; <span class="ps-c ps-pk">굵은 글씨</span> = 학생이 고른 과목 &nbsp; <i class="ps-tg">진</i> 진로 선택 &nbsp; <i class="ps-tg">융</i> 융합 선택 &nbsp; <i class="ps-tg">공</i> 공통 &nbsp; 표시 없음 = 일반 선택 &nbsp; 숫자 = 학점${s.prev ? ' &nbsp; <span class="ps-c ps-chg">밑줄</span> 지난 회차와 바뀐 과목' : ''}<br>1학년 교양(○·○ 중 택1)은 이미 들었거나 듣는 중인 과목입니다. 창의적 체험활동 ${cr.std.activity || 18}학점은 표에 넣지 않았습니다.${s.sub.joint ? `<br>공동 교육과정(학생이 적은 계획): <b>${esc(s.sub.joint)}</b> ${Core.jointCredits(s.sub.joint)}학점` : ''}</p>
       <h2>2. 기준 확인</h2>
       <table class="ps-chk"><tbody><tr>
         <td>${ok(cr.total.got === cr.std.subjectTotal)} 교과 이수 학점 <b>${cr.total.got}</b> / 기준 ${cr.std.subjectTotal}학점</td>
         <td>${ok(!cr.basic.over)} 국어·수학·영어 합 <b>${cr.basic.got}</b>학점 (기준 ${cr.basic.max}학점 이하)</td>
         <td>${ok(!empty)} ${empty ? `빈 칸 <b>${empty}</b>개` : '빈 칸 없음'}</td></tr></tbody></table>
-      <h2>3. 희망 진로</h2>
-      <table class="ps-jb"><tbody><tr><th>희망 계열</th><td>${esc(FN[ch.c] || '아직 정하지 않음')}</td><th>희망 학과(전직)</th><td>${esc(job || '아직 정하지 않음')}</td><th>지금 과목과 잘 맞는 학과</th><td>${esc(top.join(', ') || '-')}</td></tr>
-        ${s.sub.joint ? `<tr><th>공동 교육과정</th><td colspan="5">${esc(s.sub.joint)} (학생이 적은 계획, ${Core.jointCredits(s.sub.joint)}학점)</td></tr>` : ''}</tbody></table>
-      <h2>4. 확인</h2>
+      <h2>3. 확인</h2>
       <div class="ps-sign">
         <section><h3>학생 자기 확인</h3><ul>
-          <li>☐ 위 표의 과목이 내가 고른 과목과 같아요.</li>
-          <li>☐ 앞 학기에 들어야 하는 과목(예: 화학 → 물질과 에너지) 순서를 확인했어요.</li>
-          <li>☐ 희망 진로에 필요한 과목을 확인했어요.</li>
-          <li>☐ 바꾸려면 학교가 정한 기간에 다시 신청해야 한다는 걸 알아요.</li></ul>
+          <li>☐ 위 표의 과목이 내가 고른 과목과 같습니다.</li>
+          <li>☐ 앞 학기에 들어야 하는 과목(예: 화학 → 물질과 에너지) 순서를 확인했습니다.</li>
+          <li>☐ 희망 진로에 필요한 과목을 확인했습니다.</li>
+          <li>☐ 바꾸려면 학교가 정한 기간에 다시 신청해야 한다는 것을 알고 있습니다.</li></ul>
           <p class="ps-sg">학생 &nbsp;<u>${esc(s.이름)}</u>&nbsp; (서명) ____________</p></section>
         <section><h3>학부모 확인</h3><p>자녀의 선택과목 신청 내용을 확인했습니다.</p>
           <p class="ps-op">의견(있으면)</p><div class="ps-opbox"></div>
           <p class="ps-sg">보호자 &nbsp;____________&nbsp; (서명) ____________</p></section>
       </div>
-      <p class="ps-foot">※ 학생·학부모가 확인하고 서명한 뒤 &nbsp;____월 ____일까지 담임 선생님께 내 주세요. · 이 확인서는 계획과 수요 파악용이며, 실제 수강 신청·변경은 학교 절차를 따릅니다. · 뽑은 날 ${day}</p>
     </div>`;
   }
   function download(name, rows) {
