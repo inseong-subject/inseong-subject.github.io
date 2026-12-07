@@ -349,9 +349,14 @@
     if (!ME) { if (!$('#hatScreen').hidden && GEN > 0 && h === '#/') return; return begin(g => loginFlow(g)); }
     const [, tab, arg] = h.split('/');
     if (!G.char && tab !== 'char') { location.replace('#/char/new'); return; }
+    // 계열은 캠프에서만 고른다(처음 · '처음부터 다시 하기'). 캐릭터가 이미 있으면 캐릭터 창(모습만)으로
+    if (tab === 'char' && arg === 'new' && G.char && !G.rechoose) { location.replace('#/char'); return; }
+    if (!(tab === 'char' && arg === 'new')) G.rechoose = false;
+    // 옥상(전직·제출서)은 5층 가운데 계단으로만 올라간다(2026-12-07 선생님: 한 번에 올라가면 안 됨). 주소를 바로 쳐도 지금 층으로
+    if ((tab === 'roof' || tab === 'ending') && G.floor !== 6) { toast('옥상은 5층 가운데 계단으로 올라가요'); location.replace('#/floor/' + (G.floor >= 2 && G.floor <= 5 ? G.floor : floorOf(G.stage))); return; }
     if (!$('#hatScreen').hidden) abort();
     showScreen('game'); topbarH(); if (keep !== true) closeSheet();
-    const cur = { floor: 'map', gate: 'map', ending: 'roof' }[tab] || tab || 'map';
+    const cur = { floor: 'map', gate: 'map', roof: 'map', ending: 'map' }[tab] || tab || 'map';
     document.querySelectorAll('#tabs a').forEach(a => { if (a.dataset.tab === cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     // 층의 교실(진로교실·진학 상담실·도서실 등)에서 들어온 화면이면 그 교실로 돌아가는 단추
     if (!RET_TABS.includes(tab)) G.ret = null;
@@ -399,7 +404,7 @@
     if (cr.basic.over) return `국어·수학·영어가 ${cr.basic.got}학점이다! ${cr.basic.max}학점을 넘으면 안 된다. 하나를 다른 과목으로 바꾸거라.`;
     if (!S.picks.size) return `${floorOf(firstOpenStage())}층 교실에서 ${Core.semName(firstOpenStage())} 스킬부터 익혀 보거라. 가고 싶은 학과가 있으면 '전직 안내'에서 길을 먼저 봐도 좋다.`;
     if (empty) return `아직 빈 칸이 ${empty}개 남았다. 다 채우고 옥상에 오르면 전직할 수 있는 학과를 세어 주마.`;
-    return '칸을 다 채웠구나! 옥상으로 올라가 마음에 드는 학과로 전직하고, 제출서를 내거라.';
+    return '칸을 다 채웠구나! 5층 가운데 계단으로 옥상에 올라가 마음에 드는 학과로 전직하고, 제출서를 내거라.';
   }
   // 학교 지도 위 모자 한마디(그림은 캔버스라 그린 뒤 붙임)
   function mountHint() {
@@ -456,13 +461,14 @@
       });
     }
     const nav = `<div class="navrow">${prevK ? `<a class="pxbtn plain" href="#/stage/${prevK}">◀ ${Core.semName(prevK)}</a>` : '<span></span>'}
-      ${nextK ? `<a class="pxbtn" href="#/stage/${nextK}">${Core.semName(nextK)} ▶</a>` : `<a class="pxbtn" href="#/roof">${ic('trophy', '#1a1230')} 옥상으로(전직) ▶</a>`}</div>`;
+      ${nextK ? `<a class="pxbtn" href="#/stage/${nextK}">${Core.semName(nextK)} ▶</a>` : '<span></span>'}</div>`;
     const rk = Core.ranking(M, S).slice(0, 6);
     return `<div class="stage-h"><h2>${ic('book', '#ffe08a', 'x2')} 스킬북 · ${s.name} <small>${floorOf(k)}층</small></h2>
       <span class="meter">이 학기 <b>${c.got}</b>/${c.planned}학점 ${bar(c.got, c.planned)}${c.empty ? ` · 빈 칸 ${c.empty}` : ''}</span>
       <a class="pxbtn sm" href="#/floor/${floorOf(k)}">${floorOf(k)}층으로 가기</a>${G.readonly ? '' : `<button class="pxbtn plain sm" type="button" data-act="restart">처음으로 ↺</button>`}</div>
       <div class="semtabs">${Core.SEMS.map(q => `<a href="#/stage/${q}" ${q === k ? 'aria-current="page"' : ''}>${Core.semName(q)}</a>`).join('')}</div>
       ${G.readonly ? '<div class="box info">지금은 고르는 기간이 아니라 둘러보기만 할 수 있어요.</div>' : open && semWait(k) ? `<div class="box warn">${ic('lock', '#5c2a0c')} ${waitMsg(semWait(k))} <a href="#/stage/${semWait(k).k}">${Core.semName(semWait(k).k)}로 가기</a></div>` : ''}
+      ${open && !G.readonly ? `<div class="box info">${ic('book', '#24407a', 'sm')} 스킬북은 내 스킬을 보는 책이에요. 스킬을 누르면 설명과 그 스킬을 익히는 교실이 나와요. 익히기·지우기는 ${floorOf(k)}층 교실에 가서 해요.</div>` : ''}
       <div class="cols"><div>${body}${nav}</div>
       <aside>
         <section class="win"><h2>${ic('target', '#ffe08a')} 전직 목표</h2>${tgt ? targetCard(tgt) : `<p class="note">전직 목표 학과를 정하면 필요한 스킬에 '목표' 표시가 붙어요.</p><a class="pxbtn sm" href="#/goal">학과 고르기</a>`}</section>
@@ -489,7 +495,13 @@
     const rel = M.majors.filter(m => m.rules.some(r => r.core.includes(c) || r.rec.includes(c) || r.nof.some(g => g.from.includes(c))));
     const pre = M.PRE[c] || [], next = M.NEXT[c] || [];
     let act = '';
-    if (b && Core.isOpen(S, k) && !G.readonly) {
+    // 스킬은 층의 교실(블록)에서만 익히고 지운다(2026-12-07 선생님: 스킬북·전직 안내에서 바로 익히면 모험을 안 함).
+    // 다른 곳(스킬북·노선도·캐릭터·모험 기록)에서 연 두루마리는 보기 + 그 교실로 가는 단추만.
+    const rm = b && !fromBlock && Core.isOpen(S, k) && !G.readonly ? roomOf(k, b.id) : null;
+    if (b && !fromBlock && Core.isOpen(S, k) && !G.readonly) {
+      act = `<div class="box info">${ic('map-2', '#24407a', 'sm')} ${on ? '익힌 스킬이에요. 지우거나 바꾸려면' : '이 스킬은'} <b>${rm ? `${rm.n}층 ${esc(rm.label)}` : `${floorOf(k)}층 교실`}</b>${on ? '로 가요.' : '에서 익혀요.'} 계단을 오르내리며 교실을 찾아가요.</div>
+        <button class="pxbtn" type="button" data-act="goroom">${ic('route', '#1a1230')} ${rm ? rm.n : floorOf(k)}층으로 가기 ▶</button>`;
+    } else if (b && Core.isOpen(S, k) && !G.readonly) {
       if (on) act = `<button class="pxbtn plain" type="button" data-act="toggle">스킬 지우기</button>`;
       else {
         const cp = pickCheck(k, c);
@@ -513,6 +525,7 @@
       const t = e.target.closest('[data-act="toggle"]');
       if (t) { const bk = fromBlock && G.back; closeSheet(); doToggle(k, c, !!bk); if (bk) openBlock(bk.k, bk.bid, bk.roomLabel, { y: bk.y, c }); return; }
       if (e.target.closest('[data-act="back"]')) { const bk = G.back; openBlock(bk.k, bk.bid, bk.roomLabel, { y: bk.y, c }); return; }
+      if (e.target.closest('[data-act="goroom"]')) { closeSheet(); goRoom(rm ? rm.n : floorOf(k), rm && rm.room); return; }
       const mj = e.target.closest('[data-major]'); if (mj) openMajor(mj.dataset.major);
     };
   }
@@ -546,7 +559,7 @@
     if (G.readonly) return toast('지금은 고르는 기간이 아니에요');
     const n = S.picks.size, tgt = G.target && M.byId[G.target], jm = jobOf();
     sheet(`<h2>${ic('history', '#24407a')} 처음으로 돌아갈까요?</h2>
-      <p>${n ? `익힌 스킬 <b>${n}개</b>를 모두 지우고` : '익힌 스킬은 없어요.'}${tgt ? ` 전직 목표(${esc(tgt.n)})도 지워요.` : n ? '요.' : ''}${jm ? ` 전직(${esc(jobTitle(jm))})도 풀려요.` : ''} ${floorOf(firstOpenStage())}층 ${esc(Core.semName(firstOpenStage()))}부터 다시 골라요. 캐릭터(계열)와 공동 교육과정은 그대로예요.</p>
+      <p>${n ? `익힌 스킬 <b>${n}개</b>를 모두 지워요.` : '익힌 스킬은 없어요.'}${tgt ? ` 전직 목표(${esc(tgt.n)})도 지워요.` : ''}${jm ? ` 전직(${esc(jobTitle(jm))})도 풀려요.` : ''} 진로 캠프로 돌아가 <b>계열(직업)을 다시 고르고</b>, ${floorOf(firstOpenStage())}층 ${esc(Core.semName(firstOpenStage()))}부터 다시 익혀요. 모습과 공동 교육과정은 그대로예요.</p>
       ${ME.change ? `<p class="note">${esc(Core.semName(prevSem(ME.openFrom)))}까지 실제로 들은 과목은 그대로예요.</p>` : ''}
       ${ME.last ? '<p class="note">이미 낸 결과는 다시 내기 전까지 그대로 남아요.</p>' : ''}
       <div class="acts"><button class="pxbtn red" type="button" data-ok>응, 처음부터</button><button class="pxbtn plain" type="button" data-no>그만두기</button></div>`);
@@ -554,8 +567,9 @@
       if (e.target.closest('[data-no]')) return closeSheet();
       if (!e.target.closest('[data-ok]')) return;
       const k = resetAll(); closeSheet();
-      toast(k ? `스킬 ${k}개를 모두 지웠어요. 처음부터 다시 골라 보세요` : '처음부터 다시 골라 보세요');
-      G.at = null; const h = '#/floor/' + floorOf(G.stage); if (location.hash === h) route(); else location.hash = h;
+      toast(k ? `스킬 ${k}개를 모두 지웠어요. 계열을 다시 골라요` : '계열을 다시 골라요');
+      // 계열은 여기서만 다시 고른다(2026-12-07 선생님) → 캠프(캐릭터 만들기)로. 지금 계열이 골라져 있어 그대로 시작해도 된다.
+      G.at = null; G.cdraft = null; G.rechoose = true; location.hash = '#/char/new';
     };
   }
 
@@ -775,8 +789,8 @@
       ${f.missCore.some(x => x.late) ? `<div class="box warn">지난 학기에만 열렸던 과목: ${f.missCore.filter(x => x.late).map(x => esc(x.c)).join(', ')}</div>` : ''}
       ${warns.map(w => `<div class="box warn">${w.kind === 'core' ? `블록 ${esc(w.b.id)}(${w.s.name})에 필요한 과목이 ${w.n}개인데 ${w.b.pick}개만 고를 수 있어요. 담임 선생님과 우선순위를 정해요.` : `블록 ${esc(w.b.id)}(${w.s.name})는 ${w.b.pick}칸이라 권장 과목까지 다 담을 수 없어요. 핵심부터 담아요.`}</div>`).join('')}
       ${f.r.ex ? `<div class="box info">${/커리어넷/.test(f.r.u) ? '이 학과는 대학 공식 권장과목 자료가 아직 없어 커리어넷의 관련 선택 과목(2022 개정, 우리 학교에 있는 과목만)을 예시로 보여 줘요. ‘3과목 이상’은 길을 보여 주려고 정한 게임 기준이고, 대학이 정한 기준이 아니에요.' : '이 학과는 공식 권장과목이 없어 연계 추천 예시로 보여 줘요.'}</div>` : ''}
+      ${G.readonly ? '' : `<div class="box info">${ic('map-2', '#24407a', 'sm')} 노선도는 길 안내예요. 스킬은 층마다 교실을 찾아가 직접 익혀요. 과목을 누르면 그 스킬을 익히는 교실이 나와요.${G.target === m.id ? '' : ' 전직 목표로 정하면 교실에서 필요한 스킬에 ‘목표’ 표시가 붙어요.'}</div>`}
       <div class="row" style="margin-top:14px">
-        ${G.readonly ? '' : `<button class="pxbtn" type="button" data-act="equip">${ic('sword', '#1a1230')} 이 경로로 스킬 익히기</button>`}
         <button class="pxbtn ${G.target === m.id && G.ri === ri ? 'green' : 'plain'}" type="button" data-act="target">${G.target === m.id && G.ri === ri ? '★ 전직 목표' : '전직 목표로 정하기'}</button>
         <button class="pxbtn plain" type="button" data-major="${esc(m.id)}">학과 소개</button></div>
       <p class="src">기준: ${esc(f.r.src)}<br>권장과목은 지원 자격이 아니라 평가 참고예요. 대학마다 다르니 꼭 대학 안내를 확인해요.</p>`;
@@ -808,7 +822,6 @@
       else { G.target = m.id; G.ri = ri; toast(`${jo(m.n, '을', '를')} 전직 목표로 정했어요`); }
       markDirty(); $('#routeBox').innerHTML = vRoute(m); return;
     }
-    if (act.dataset.act === 'equip') confirmRoute(m, ri);
   });
   // 노선도 창이 화면 위쪽에 안 보이면 그리로 내려가기(넓은 화면은 노선도가 오른쪽에 붙어 따라와서 그대로)
   function showRoute() {
@@ -841,26 +854,6 @@
     if (d.open) { G.gOpen = d.dataset.fgrp; document.querySelectorAll('.fgrp[open]').forEach(o => { if (o !== d) o.open = false; }); }
     else if (G.gOpen === d.dataset.fgrp) G.gOpen = null;
   }, true);
-
-  function confirmRoute(m, ri) {
-    const { picks, dropped } = Core.routePicks(M, S, m, ri);
-    const add = [...picks].filter(k => !S.picks.has(k)), del = [...S.picks].filter(k => !picks.has(k));
-    if (!add.length && !del.length) { toast('이미 이 경로대로 스킬을 익혔어요'); return; }
-    const li = ks => ks.map(k => `<li>${Core.semName(k.slice(0, 3))} · ${esc(k.slice(4))}</li>`).join('');
-    sheet(`<h2>${ic('route', '#24407a')} 이 경로로 스킬을 익힐까요?</h2>
-      <p>${esc(m.n)}(${esc(ruleName(m.rules[ri]))})에 필요한 과목을 열린 학기에 채워요. 남는 칸은 원래 고른 과목을 그대로 둬요.</p>
-      ${add.length ? `<h3>새로 익힐 스킬 ${add.length}</h3><ul>${li(add)}</ul>` : ''}
-      ${del.length ? `<h3>지워지는 스킬 ${del.length}</h3><ul>${li(del)}</ul>` : ''}
-      ${dropped.length ? `<div class="box warn">칸이 모자라 못 넣은 과목: ${[...new Set(dropped.map(d => d.c))].map(esc).join(', ')}</div>` : ''}
-      <div class="acts"><button class="pxbtn" type="button" data-ok>스킬 익히기</button><button class="pxbtn plain" type="button" data-no>그만두기</button></div>`);
-    $('#sheetBody').onclick = e => {
-      if (e.target.closest('[data-no]')) return closeSheet();
-      if (!e.target.closest('[data-ok]')) return;
-      S.picks = new Set(picks); Core.prune(M, S);
-      if (!G.target) { G.target = m.id; G.ri = ri; }
-      closeSheet(); markDirty(); World.skillFx(ic(m.ic, '#1a1230', 'x2'), `${m.n} 경로`, `스킬 ${add.length}개 익힘`, 'learn'); route(true);
-    };
-  }
 
   /* ───────── 학점표 ───────── */
   function vCredits() {
@@ -1052,17 +1045,24 @@
   const CAMP_LOOK = [1, 4, 2, 3, 5, 0, 7];          // 줄 선 친구들의 처음 모습(머리·바지가 서로 다르게)
   const CAMP_SHORT = { 인문: '인문', 사회: '사회·경상', 자연: '자연', 공학: '공학', 의약: '의약', 교육: '교육', '': '나중에' };
   function vChar(isNew) {
-    G.cdraft = G.cdraft && G.cdraft.keep ? G.cdraft : { c: G.char ? G.char.c : '', l: G.char ? G.char.l : 0, isNew, keep: true, pick: !!G.char, lset: !!G.char };
-    return `<div class="charx">
-      <div class="lu pxbox" id="luBox"><h2 class="lu-t">${ic('users', '#ffe08a')} 계열 고르기 <small>= 내 직업</small></h2><canvas id="luCv" width="192" height="108" aria-hidden="true"></canvas><p class="lu-hint" id="luHint"></p></div>
-      <div class="lu-pick" role="group" aria-label="계열 고르기">${CAMP.map(c => `<button type="button" class="cbtn" data-cls="${esc(c)}" aria-pressed="false"><canvas width="8" height="12" aria-hidden="true"></canvas><span><b><i class="ln">${esc(c ? FIELD[c] : '나중에 정하기')}</i><i class="sn">${esc(CAMP_SHORT[c])}</i></b><small>${esc((Sprites.CLASSES[c] || {}).job)}</small></span></button>`).join('')}</div>
+    // 계열(직업)은 모험을 시작할 때와 '처음부터 다시 하기' 때만 고른다(2026-12-07 선생님: 캐릭터 창에서 직업이 바뀌면 안 됨).
+    // 캐릭터 창에서는 모습만 바꾼다. 처음에 '나중에 정하기'(견습생)를 골랐으면 여기서 한 번 정할 수 있다.
+    const fixed = !isNew && !!(G.char && G.char.c);
+    G.cdraft = G.cdraft && G.cdraft.keep && G.cdraft.isNew === isNew ? G.cdraft : { c: G.char ? G.char.c : '', l: G.char ? G.char.l : 0, isNew, fixed, keep: true, pick: !!G.char, lset: !!G.char };
+    const tail = fixed ? `계열(직업)은 모험 중에는 바꿀 수 없어요. 바꾸고 싶으면 ‘처음부터 다시 하기’로 익힌 스킬을 모두 지우고 캠프에서 다시 골라요.`
+      : isNew ? `모험을 시작하면 계열은 바꿀 수 없어요(바꾸려면 ‘처음부터 다시 하기’). 학과를 정해 주는 게 아니라, 계열에 맞는 스킬에 표시를 붙이고 옥상에서 그 계열 학과를 먼저 보여 줘요. 아직 모르겠으면 ‘나중에 정하기’를 골라도 돼요.`
+      : `아직 계열을 정하지 않았어요. 여기서 한 번 정할 수 있고, 정한 뒤에는 ‘처음부터 다시 하기’로만 바꿀 수 있어요.`;
+    return `<div class="charx${fixed ? ' fixed' : ''}">
+      <div class="lu pxbox" id="luBox"><h2 class="lu-t">${ic('users', '#ffe08a')} ${fixed ? '내 계열' : '계열 고르기'} <small>= 내 직업</small></h2><canvas id="luCv" width="192" height="108" aria-hidden="true"></canvas><p class="lu-hint" id="luHint"></p></div>
+      ${fixed ? '' : `<div class="lu-pick" role="group" aria-label="계열 고르기">${CAMP.map(c => `<button type="button" class="cbtn" data-cls="${esc(c)}" aria-pressed="false"><canvas width="8" height="12" aria-hidden="true"></canvas><span><b><i class="ln">${esc(c ? FIELD[c] : '나중에 정하기')}</i><i class="sn">${esc(CAMP_SHORT[c])}</i></b><small>${esc((Sprites.CLASSES[c] || {}).job)}</small></span></button>`).join('')}</div>`}
       <section class="win c-me"><div class="c-name"><b>${esc(ME.me.이름)}</b><span id="cJob"></span></div>
+        ${isNew ? '' : `<div class="box info c-lock">${ic('lock', '#1d3577', 'sm')} ${tail}${G.readonly ? '' : '<br><button class="pxbtn plain sm" type="button" data-act="restart">처음부터 다시 하기 ↺</button>'}</div>`}
         <div id="cLook"><h3>${ic('mood-smile', '#ffe08a')} 모습</h3><div class="looks">${Sprites.LOOKS.map((l, i) => `<button type="button" class="lbtn" data-look="${i}" aria-pressed="false" aria-label="${esc(l.name)}"><canvas width="16" height="24" aria-hidden="true"></canvas><small>${esc(l.name)}</small></button>`).join('')}</div>
         <div class="looks pants" role="group" aria-label="교복 바지 색">${Sprites.PANTS.map((p, i) => `<button type="button" class="lbtn pbtn" data-pants="${i}" aria-pressed="false"><i style="background:${p.c}" aria-hidden="true"></i><small>${esc(p.name)}</small></button>`).join('')}</div>
         <p class="note">광주인성고 교복: 갈색 마이 · 흰 와이셔츠 · 곤색 조끼. 넥타이 색은 계열마다 달라요.</p></div></section>
       <section class="win c-info" id="cInfo"></section>
       <div class="c-go"><button class="pxbtn" type="button" id="cGo"></button>
-        <p class="note">계열은 언제든 바꿀 수 있어요. 학과를 정해 주는 게 아니라, 계열에 맞는 스킬에 표시를 붙이고 옥상에서 그 계열 학과를 먼저 보여 줘요.</p></div></div>`;
+        ${isNew ? `<p class="note">${tail}</p>` : ''}</div></div>`;
   }
   const campIntro = () => `<h2>${ic('compass', '#ffe08a')} 진로 캠프에 온 걸 환영해요</h2>
     <p>모닥불 둘레의 일곱 친구는 계열(직업)마다 한 명씩이에요. 눌러 보면 그 친구가 앞으로 걸어 나오고, 그 계열 이야기가 여기에 나와요.</p>
@@ -1077,7 +1077,7 @@
     const hint = i => {
       const el = $('#luHint'); if (!el) return;
       el.textContent = i >= 0 ? `${CAMP[i] ? FIELD[CAMP[i]] : '나중에 정하기'} · ${(Sprites.CLASSES[CAMP[i]] || {}).job}`
-        : d.pick ? '다른 친구를 누르면 바꿀 수 있어요' : '모닥불 둘레의 친구를 눌러 계열을 골라요';
+        : d.fixed ? '계열은 ‘처음부터 다시 하기’ 때 다시 골라요' : d.pick ? '다른 친구를 누르면 바꿀 수 있어요' : '모닥불 둘레의 친구를 눌러 계열을 골라요';
     };
     const camp = World.Camp(cv, { W, H, slots: CAMP.map((c, i) => ({ cls: c, look: CAMP_LOOK[i] })), sel: d.pick ? CAMP.indexOf(d.c) : -1, onPick: i => pick(CAMP[i]), onHover: hint });
     if (d.pick) camp.setLook(CAMP.indexOf(d.c), d.l);
@@ -1098,13 +1098,14 @@
       $('#cInfo').innerHTML = d.pick ? charInfo(d.c) : campIntro();
       const rc = $('#cRadar'); if (rc) World.radar(rc, fieldProfile(d.c), myProfile());
       Pixel.hydrate($('#cInfo'));
-      const go = $('#cGo'); go.disabled = !d.pick; go.textContent = !d.pick ? '먼저 계열을 골라요' : d.isNew ? '이 계열로 모험 시작 ▶' : '이대로 저장하기';
+      const go = $('#cGo'); go.disabled = !d.pick; go.textContent = d.fixed ? '모습 저장하기' : !d.pick ? '먼저 계열을 골라요' : d.isNew ? '이 계열로 모험 시작 ▶' : d.c ? '이 계열로 정하기' : '이대로 저장하기';
       hint(-1);
     };
     // 고르기: 앞에 나온 친구가 내 캐릭터. 모습을 아직 안 바꿨으면 그 친구 모습이 그대로 내 모습
     const going = () => { const b = $('#cGo'); return !!(b && b.dataset.going); };   // 모험 시작을 누른 뒤 정문으로 넘어가는 동안엔 못 바꿈
     const pick = c => {
       const i = CAMP.indexOf(c); if (i < 0 || going()) return;
+      if (d.fixed && c !== d.c) { toast('계열(직업)은 ‘처음부터 다시 하기’에서만 다시 고를 수 있어요'); return; }
       if (!d.lset && !(d.pick && d.c === c)) d.l = CAMP_LOOK[i];
       d.c = c; d.pick = true; sfx('select'); camp.select(i, d.l); paint();
     };
@@ -1117,13 +1118,14 @@
       if (pb && d.pick) { setLook(d.l % 4 + +pb.dataset.pants * 4); return; }
       const sk = e.target.closest('[data-course]'); if (sk) { openCourse(sk.dataset.sem, sk.dataset.course); return; }
       if (e.target.closest('#cGo') && d.pick) {
-        const first = !G.char || !G.char.g;
+        const first = !G.char || !G.char.g, again = !first && !!G.rechoose;   // again: '처음부터 다시 하기'로 계열을 다시 고름
         const go = $('#cGo'); if (go.dataset.going) return; go.dataset.going = '1'; go.disabled = true;
         G.char = Object.assign({}, G.char || {}, { c: d.c, l: d.l, g: G.char ? G.char.g || 0 : 0 }); G.cdraft = null;   // 다른 표시(안내를 봤는지 등)는 그대로
         markDirty(); hud(); sfx('levelup');
         // 처음 시작: 고른 친구가 한 번 더 기뻐하는 걸 잠깐 보고 정문으로(바로 넘어가 너무 빠르다는 선생님 말씀, 2026-12-07)
-        if (first) camp.select(CAMP.indexOf(d.c), d.l);
-        setTimeout(() => { if (!go.isConnected) return; charFit = null; location.hash = first ? '#/gate' : '#/floor/' + (G.floor || floorOf(G.stage)); }, first ? 1400 : 0);
+        if (first || again) camp.select(CAMP.indexOf(d.c), d.l);
+        if (again) { G.rechoose = false; G.floor = floorOf(G.stage); G.at = null; G.move = { from: 0 }; }   // 현관으로 다시 들어와 첫 학기 층까지 계단으로
+        setTimeout(() => { if (!go.isConnected) return; charFit = null; location.hash = first ? '#/gate' : '#/floor/' + (G.floor || floorOf(G.stage)); }, first || again ? 1400 : 0);
       }
     };
   }
@@ -1248,6 +1250,7 @@
     if (G.walking) return;
     if (to === 1) return confirmExit();
     from = from || G.floor || floorOf(G.stage);
+    if (to === 6 && from !== 5 && from !== 6) { to = 5; G.hint = '__stair'; }   // 옥상은 5층 가운데 계단으로만(학교 지도에서 바로 못 감)
     if (BLD && BLD.cv.isConnected && $('#bld') && to !== from) { G.walking = true; try { BLD.focus(to); await BLD.climb(from === 6 ? 5 : from, to === 6 ? 5 : to); } finally { G.walking = false; } G.move = null; }
     else G.move = to !== from ? { from } : null;
     G.at = null; G.floor = to;
@@ -1324,7 +1327,7 @@
     G.walker = World.Walker(plan, meSprite());
     const at = G.at && plan.querySelector(`[data-room="${CSS.escape(G.at)}"]`);
     if (at) G.walker.placeAt(at); else G.walker.home();
-    const mv = G.move; G.move = null;
+    const mv = G.move, hint = G.hint; G.move = null; G.hint = null;
     if (mv && !RM) {
       const from = mv.from;
       if (from === 0) { FB.place(1, 30); pan(1, 0); FB.focus(0); G.walking = true; await FB.enterFrom(30, 1.5); if (n > 1) { pan(n, 800 * (n - 1) + 300); await FB.climb(1, n, 800); } G.walking = false; }
@@ -1334,6 +1337,23 @@
     } else { FB.place(n); pan(n, 0); FB.focus(n); }
     // 1학년 층에 처음 오면 안내
     if (mv && n === 2 && !G.char.seen2) { G.char.seen2 = 1; setTimeout(() => toast('교실을 눌러 교과 설명을 보고, 가운데 계단으로 3층에 올라가요', 4200), 900); }
+    // 스킬북·노선도의 'N층으로 가기', 학교 지도의 옥상: 가야 할 교실(계단)을 반짝여 알려 줌. 걸어가는 건 학생이
+    if (hint && plan.isConnected) {
+      const el = plan.querySelector(`[data-room="${CSS.escape(hint)}"]`), r = G.roles && G.roles[hint];
+      if (el) { el.classList.add('hint'); el.scrollIntoView({ block: 'center', inline: 'center' }); }   // 가운데로(아래 알림 글에 가리지 않게)
+      toast(hint === '__stair' ? '가운데 계단을 눌러 옥상으로 올라가요' : `${r ? r.label : '교실'}을 눌러 스킬을 익혀요`, 4200);
+    }
+  }
+  // 스킬이 있는 교실: { n: 층, room: 배치도 칸 이름, label: '2-3 교실' }
+  function roomOf(k, bid) {
+    const n = floorOf(k), R = floorRoles(n), key = Object.keys(R).find(x => R[x].kind === 'skill' && R[x].k === k && R[x].b === bid);
+    return key ? { n, room: key, label: R[key].label } : null;
+  }
+  // 그 층으로(지금 층에서 계단으로 오르내리는 모습) → 교실을 반짝여 알려 줌
+  function goRoom(n, room) {
+    const from = G.floor >= 2 && G.floor <= 6 ? G.floor : 0;
+    G.at = null; G.hint = room || null; G.move = from && from !== n ? { from } : null;
+    const h = '#/floor/' + n; if (location.hash === h) route(); else location.hash = h;
   }
   async function handleRoom(btn) {
     const r = G.roles && G.roles[btn.dataset.room]; if (!r || G.walking) return;
