@@ -86,17 +86,19 @@
     const list = r.students.sort((a, b) => a.번호 - b.번호), done = list.filter(s => s.sub), not = list.filter(s => !s.sub);
     const M = list.length ? model(list[0].입학년도) : null;
     const rows = list.map(s => {
-      const d = s.sub && s.prev ? Core.diffSems(s.prev.sems, s.sub.sems) : {};
-      const cells = SEM4.map(k => { const now = semList(s.sub && s.sub.sems, k), plus = new Set((d[k] || {}).plus || []); return `<td>${now.map(c => plus.has(c) ? `<b class="chg">${esc(c)}</b>` : esc(c)).join(', ') || (s.sub && fxText(M, k) ? `<small class="note">${esc(fxText(M, k))}</small>` : '')}${(d[k] || {}).minus && d[k].minus.length ? `<br><small class="chg">빠짐: ${d[k].minus.map(esc).join(', ')}</small>` : ''}</td>`; }).join('');
-      const cr = s.sub && M ? Core.credits(M, Core.makeState(M, { openFrom: '2-1', picks: Core.fromSems(s.sub.sems) })) : null;
-      return `<tr><td class="c">${s.번호}</td><td>${esc(s.이름)}</td><td>${s.sub ? `제출<br><small>${fmtTime(s.sub.at)}</small>` : s.progress ? `<span class="chg">고르는 중</span><br><small>${fmtTime(s.progress.at)}</small>` : '<span class="chg">시작 안 함</span>'}</td>${cells}<td>${s.sub ? esc((s.sub.top || '').split('/').slice(0, 3).join(', ')) : ''}${cr && cr.basic.over ? `<br><small class="chg">국수영 ${cr.basic.got}학점</small>` : ''}${s.sub && s.sub.char && s.sub.char.c ? `<br><small>계열: ${esc(FN[s.sub.char.c] || s.sub.char.c)}</small>` : ''}${s.sub && jobName(M, s.sub.char) ? `<br><small>전직: <b>${esc(jobName(M, s.sub.char))}</b></small>` : ''}${s.sub && s.sub.joint ? `<br><small>공동 교육과정: ${esc(s.sub.joint)}</small>` : ''}</td></tr>`;
+      const P = classPick(M, s);
+      const who = `<td class="c">${s.번호}</td><td class="nm">${esc(s.이름)}<br>${s.sub ? `<small>제출 ${fmtTime(s.sub.at)}</small>` : s.progress ? `<small class="chg">고르는 중 ${fmtTime(s.progress.at)}</small>` : '<small class="chg">시작 안 함</small>'}</td>`;
+      const info = s.sub ? `${esc((s.sub.top || '').split('/').slice(0, 3).join(', '))}${s.sub.char && s.sub.char.c ? `<br><small>계열: ${esc(FN[s.sub.char.c] || s.sub.char.c)}</small>` : ''}${jobName(M, s.sub.char) ? `<br><small>전직: <b>${esc(jobName(M, s.sub.char))}</b></small>` : ''}${s.sub.joint ? `<br><small>공동 교육과정: ${esc(s.sub.joint)}</small>` : ''}` : '';
+      if (!P) return `<tr class="none">${who}<td colspan="${SEM4.length + 1}" class="note">아직 내지 않았어요</td><td>${info}</td></tr>`;
+      const { cr, by } = P;
+      return `<tr>${who}${P.cells.map(h => `<td class="sem">${h}</td>`).join('')}<td class="crd"><span>일반 <b>${by.일반}</b></span><span>진로 <b>${by.진로}</b></span><span>융합 <b>${by.융합}</b></span><span class="${P.okT ? '' : 'chg'}">이수 <b>${cr.total.got}</b>${P.okT ? '' : ' ✖'}</span><span class="${P.okB ? '' : 'chg'}">국수영 <b>${cr.basic.got}</b>${P.okB ? '' : ' ✖'}</span></td><td>${info}</td></tr>`;
     }).join('');
     const round = list[0] ? list[0].round : '';
     view().innerHTML = `<section class="win"><h2>${ic('users', '#ffe08a')} ${ST.grade}학년 ${ST.cls}반 결과 <span class="badge gold">${esc(round)}</span></h2>${picker(false)}
       <p>제출 <b>${done.length}</b> / ${list.length}명${not.length ? ` · 아직: ${not.map(s => `${s.번호}번 ${esc(s.이름)}`).join(', ')}` : ''}</p>
       <div class="row"><button class="pxbtn" type="button" id="pClass">${ic('printer', '#1a1230')} 반 결과 인쇄(A4)</button><button class="pxbtn plain" type="button" id="pEach">학생별 확인서 인쇄(학생·학부모 확인)</button><button class="pxbtn plain" type="button" id="csv">CSV로 받기</button></div>
-      <div class="scroll" style="margin-top:12px"><table class="stable"><thead><tr><th>번호</th><th>이름</th><th>제출</th>${SEM4.map(k => `<th>${Core.semName(k)}</th>`).join('')}<th>열린 길(앞 3) · 계열 · 전직 · 공동 교육과정</th></tr></thead><tbody>${rows || '<tr><td colspan="8">학생이 없어요(명렬표를 올렸는지 확인)</td></tr>'}</tbody></table></div>
-      <p class="note">굵은 빨간 글자 = 앞 회차 제출본과 달라진 과목. 이 프로그램은 계획과 수요 파악용이에요. 실제 수강 신청·변경 승인은 학교 절차를 따릅니다.</p></section>`;
+      <div class="scroll" style="margin-top:12px"><table class="stable cltable"><thead><tr><th>번호</th><th>이름 · 제출</th>${SEM4.map(k => `<th class="sem">${semHead(M, k)}</th>`).join('')}<th>학점</th><th>열린 길(앞 3) · 계열 · 전직 · 공동 교육과정</th></tr></thead><tbody>${rows || '<tr><td colspan="8">학생이 없어요(명렬표를 올렸는지 확인)</td></tr>'}</tbody></table></div>
+      <p class="note cltable-lg"><b class="pc-gl">사회</b> 교과별로 묶음 · <i class="ps-tg ps-tg-진">진</i> 진로 선택 · <i class="ps-tg ps-tg-융">융</i> 융합 선택 · 표시 없음 = 일반 선택 · 숫자 = 학점<br>학점 칸: 일반·진로·융합 = 2·3학년에 고른 과목의 학점, 이수 = 1~3학년 교과 이수 학점(기준 ${M ? M.std.subjectTotal : 174}), 국수영 = 국어·수학·영어 합(${M ? M.std.basicMax : 81} 이하). 기준을 벗어나면 ✖<br>굵은 빨간 글자 = 앞 회차 제출본과 달라진 과목. 이 프로그램은 계획과 수요 파악용이에요. 실제 수강 신청·변경 승인은 학교 절차를 따릅니다.</p></section>`;
     bindPicker();
     $('#pClass').onclick = () => printClass(list, round, M);
     $('#pEach').onclick = () => printEach(list, round, M);
@@ -118,29 +120,34 @@
   const G_ORDER = ['국어', '수학', '영어', '사회', '과학', '체육', '예술', '정보', '제2외국어·한문', '교양'];
   const G_SHORT = { '제2외국어·한문': '외국어·한문' };
   const gIdx = g => { const i = G_ORDER.indexOf(g); return i < 0 ? 99 : i; };
+  // 학생 한 명의 학기별 고른 과목(교과별 묶음 html)과 선택 학점(일반·진로·융합) — 반 결과 화면과 인쇄가 같이 씀
+  function classPick(M, s) {
+    if (!s.sub || !M) return null;
+    const cr = Core.credits(M, Core.makeState(M, { openFrom: '2-1', picks: Core.fromSems(s.sub.sems) }));
+    const d = s.prev ? Core.diffSems(s.prev.sems, s.sub.sems) : {};
+    const by = { 일반: 0, 진로: 0, 융합: 0 };
+    const tag = c => { const t = (M.C[c] || {}).t; return TYPE_TAG[t] && t !== '공통' ? `<i class="ps-tg ps-tg-${TYPE_TAG[t]}">${TYPE_TAG[t]}</i>` : ''; };
+    const cells = SEM4.map(k => {
+      const sm = cr.sems[k]; if (!sm) return '';
+      const plus = new Set((d[k] || {}).plus || []), minus = (d[k] || {}).minus || [];
+      const picks = sm.rows.filter(r => r.kind !== 'fixed'), groups = {};
+      picks.forEach(r => { const C = M.C[r.c] || {}; by[C.t === '진로' || C.t === '융합' ? C.t : '일반'] += r.cr; (groups[C.g || '기타'] = groups[C.g || '기타'] || []).push(r); });
+      return Object.keys(groups).sort((a, b) => gIdx(a) - gIdx(b)).map(g => `<span class="pc-g"><b class="pc-gl">${esc(G_SHORT[g] || g)}</b>${groups[g].map(r => `<span class="pc-c${plus.has(r.c) ? ' pc-chg chg' : ''}">${nameTail(r.c, `${tag(r.c)}<em>${r.cr}</em>`)}</span>`).join('')}</span>`).join('')
+        + (sm.empty ? `<span class="pc-emp">빈 칸 ${sm.empty}</span>` : '') + (minus.length ? `<small class="pc-minus chg">빠짐: ${minus.map(esc).join(', ')}</small>` : '');
+    });
+    return { cr, by, cells, okT: cr.total.got === cr.std.subjectTotal, okB: !cr.basic.over };
+  }
+  const nameTail = (c, after) => { const i = c.lastIndexOf(' '); return `${i > 0 ? esc(c.slice(0, i + 1)) : ''}<span class="ps-nw">${esc(i > 0 ? c.slice(i + 1) : c)}${after}</span>`; };
+  const semHead = (M, k) => { const st = M && M.st[k]; return `${Core.semName(k)}${st && st.fixed.length ? `<small class="pc-fx">지정: ${st.fixed.map(x => `${esc(x.c)} ${x.cr}`).join(' · ')}</small>` : ''}`; };
   function printClass(list, round, M) {
     const today = new Date(), day = `${today.getFullYear()}. ${today.getMonth() + 1}. ${today.getDate()}.`;
-    const tag = c => { const t = (M.C[c] || {}).t; return TYPE_TAG[t] && t !== '공통' ? `<i class="ps-tg">${TYPE_TAG[t]}</i>` : ''; };
-    const course = (c, cr2, cls = '') => `<span class="pc-c${cls}">${esc(c)}<span class="ps-nw">${tag(c)}<em>${cr2}</em></span></span>`;
-    const head = SEM4.map(k => { const st = M.st[k]; return `<th class="pc-sem">${Core.semName(k)}${st && st.fixed.length ? `<small>지정: ${st.fixed.map(x => `${esc(x.c)} ${x.cr}`).join(' · ')}</small>` : ''}</th>`; }).join('');
+    const head = SEM4.map(k => `<th class="pc-sem">${semHead(M, k)}</th>`).join('');
     const rows = list.map(s => {
       const who = `<td class="pc-no">${s.번호}</td><td class="pc-nm">${esc(s.이름)}<small>${s.sub ? fmtTime(s.sub.at) : s.progress ? '고르는 중' : '시작 안 함'}</small></td>`;
-      if (!s.sub) return `<tr class="pc-none">${who}<td colspan="${SEM4.length + 6}">미제출</td></tr>`;
-      const S = Core.makeState(M, { openFrom: '2-1', picks: Core.fromSems(s.sub.sems) }), cr = Core.credits(M, S);
-      const d = s.prev ? Core.diffSems(s.prev.sems, s.sub.sems) : {};
-      const by = { 일반: 0, 진로: 0, 융합: 0 };
-      const cells = SEM4.map(k => {
-        const sm = cr.sems[k]; if (!sm) return '<td></td>';
-        const plus = new Set((d[k] || {}).plus || []), minus = (d[k] || {}).minus || [];
-        const picks = sm.rows.filter(r => r.kind !== 'fixed');
-        picks.forEach(r => { const t = (M.C[r.c] || {}).t; by[t === '진로' || t === '융합' ? t : '일반'] += r.cr; });
-        const groups = {};
-        picks.forEach(r => { const g = (M.C[r.c] || {}).g || '기타'; (groups[g] = groups[g] || []).push(r); });
-        const html = Object.keys(groups).sort((a, b) => gIdx(a) - gIdx(b)).map(g => `<span class="pc-g"><b class="pc-gl">${esc(G_SHORT[g] || g)}</b>${groups[g].map(r => course(r.c, r.cr, plus.has(r.c) ? ' pc-chg' : '')).join('')}</span>`).join('');
-        return `<td>${html}${sm.empty ? `<span class="pc-emp">빈 칸 ${sm.empty}</span>` : ''}${minus.length ? `<small class="pc-minus">빠짐: ${minus.map(esc).join(', ')}</small>` : ''}</td>`;
-      }).join('');
-      const tot = cr.total.got, okT = tot === cr.std.subjectTotal, okB = !cr.basic.over;
-      return `<tr>${who}${cells}<td class="pc-n">${by.일반 || '–'}</td><td class="pc-n">${by.진로 || '–'}</td><td class="pc-n">${by.융합 || '–'}</td><td class="pc-n${okT ? '' : ' pc-bad'}">${tot}${okT ? '' : ' ✖'}</td><td class="pc-n${okB ? '' : ' pc-bad'}">${cr.basic.got}${okB ? '' : ' ✖'}</td><td></td></tr>`;
+      const P = classPick(M, s);
+      if (!P) return `<tr class="pc-none">${who}<td colspan="${SEM4.length + 6}">미제출</td></tr>`;
+      const { cr, by } = P;
+      return `<tr>${who}${P.cells.map(h => `<td>${h}</td>`).join('')}<td class="pc-n">${by.일반 || '–'}</td><td class="pc-n">${by.진로 || '–'}</td><td class="pc-n">${by.융합 || '–'}</td><td class="pc-n${P.okT ? '' : ' pc-bad'}">${cr.total.got}${P.okT ? '' : ' ✖'}</td><td class="pc-n${P.okB ? '' : ' pc-bad'}">${cr.basic.got}${P.okB ? '' : ' ✖'}</td><td></td></tr>`;
     }).join('');
     const anyPrev = list.some(s => s.sub && s.prev);
     doPrint(`<style>@page{size:A4 landscape;margin:9mm 10mm}</style><div class="pclass">

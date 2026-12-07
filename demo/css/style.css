@@ -379,6 +379,25 @@ button.chip{cursor:pointer;min-height:44px}
 .stable th{background:#e9e2cc;font-weight:400;position:sticky;top:0}
 .stable td.c{text-align:center}
 .stable .chg{color:#b8321a}
+/* 반 결과 표: 학기마다 고른 과목을 교과별로 한 줄씩 + 학점(인쇄와 같은 묶음, 2026-12-07) */
+.cltable th.sem,.cltable td.sem{min-width:170px}
+.cltable td.nm{min-width:84px}
+.cltable th .pc-fx{display:block;font-size:10px;line-height:1.5;color:#6b6250;margin-top:2px}
+.cltable .pc-g{display:block;margin:0 0 4px;line-height:1.5}
+.cltable .pc-gl,.cltable-lg .pc-gl{display:inline-block;font-weight:400;font-size:10px;line-height:1;padding:2px 4px;background:#ddd2b0;color:#3b3320;margin-right:4px;vertical-align:1px}
+.cltable .pc-c{margin-right:6px}
+.cltable .pc-c em{font-style:normal;font-size:10px;color:#857a5e;margin-left:2px}
+.cltable .ps-nw{white-space:nowrap}
+.cltable .ps-tg,.cltable-lg .ps-tg{display:inline-block;font-style:normal;font-size:10px;line-height:1;padding:1px 2px;margin-left:2px;border:1px solid currentColor;vertical-align:1px}
+.cltable .ps-tg-진,.cltable-lg .ps-tg-진{color:#2b55a8}
+.cltable .ps-tg-융,.cltable-lg .ps-tg-융{color:#8a3aa8}
+.cltable .pc-c.chg{font-weight:700}
+.cltable .pc-emp{display:inline-block;border:2px dashed #b8321a;color:#b8321a;padding:0 4px}
+.cltable .pc-minus{display:block}
+.cltable td.crd{white-space:nowrap}
+.cltable td.crd span{display:block;line-height:1.6}
+.cltable tr.none td{color:#857a5e}
+.cltable-lg{line-height:1.7}
 .scroll{overflow:auto;max-width:100%}
 .drop{display:block;border:4px dashed var(--muted);padding:26px;text-align:center;font-size:16px;cursor:pointer;background:#152a5e}
 .drop.on{border-color:var(--gold);background:#22306a}
