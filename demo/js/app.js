@@ -364,7 +364,7 @@
     const v = $('#view');
     v.dataset.tab = tab || 'map';
     if (tab === 'stage') { if (arg && Core.semKey(arg)) G.stage = arg; v.innerHTML = vStage(G.stage); }
-    else if (tab === 'goal') { if (arg) { G.goalSel = decodeURIComponent(arg); const sm = M.byId[G.goalSel]; if (sm) G.gOpen = sm.f; } v.innerHTML = vGoal(); }
+    else if (tab === 'goal') { if (arg) { const id = decodeURIComponent(arg); if (id !== G.goalSel) G.goalRi = null; G.goalSel = id; const sm = M.byId[G.goalSel]; if (sm) G.gOpen = sm.f; } v.innerHTML = vGoal(); }
     else if (tab === 'credits') v.innerHTML = vCredits();
     else if (tab === 'char') v.innerHTML = vChar(arg === 'new');
     else if (tab === 'gate') v.innerHTML = vGate();
