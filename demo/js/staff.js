@@ -112,12 +112,45 @@
     })));
     setTimeout(() => window.print(), 50);
   }
+  /* 반 결과 인쇄(A4 가로, 2026-12-07 선생님 요청 '반 결과도 과목을 분류해서, 학점도')
+   * 학생 한 줄에 학기마다 고른 과목을 교과별로 묶고(국어·수학·영어·사회·과학…) [진]·[융] 표시와 학점,
+   * 오른쪽에 2·3학년 선택 학점(일반·진로·융합)과 교과 이수 학점(기준 174)·국·수·영 합(81 이하) */
+  const G_ORDER = ['국어', '수학', '영어', '사회', '과학', '체육', '예술', '정보', '제2외국어·한문', '교양'];
+  const G_SHORT = { '제2외국어·한문': '외국어·한문' };
+  const gIdx = g => { const i = G_ORDER.indexOf(g); return i < 0 ? 99 : i; };
   function printClass(list, round, M) {
-    const today = new Date();
-    doPrint(`<h1>${ST.grade}학년 ${ST.cls}반 선택과목 결과 (${Core.schoolYear()}학년도 · ${esc(round)})</h1><p>뽑은 날: ${today.getFullYear()}.${today.getMonth() + 1}.${today.getDate()} · 제출 ${list.filter(s => s.sub).length}/${list.length}명 · 밑줄 굵은 글자 = 앞 회차와 바뀐 과목</p>
-      <table><thead><tr><th>번호</th><th>이름</th><th>제출 시각</th>${SEM4.map(k => `<th>${Core.semName(k)}</th>`).join('')}<th>확인</th></tr></thead><tbody>${list.map(s => {
-        const d = s.sub && s.prev ? Core.diffSems(s.prev.sems, s.sub.sems) : {};
-        return `<tr><td>${s.번호}</td><td>${esc(s.이름)}</td><td>${s.sub ? fmtTime(s.sub.at) : '미제출'}</td>${SEM4.map(k => { const plus = new Set((d[k] || {}).plus || []); return `<td>${semList(s.sub && s.sub.sems, k).map(c => plus.has(c) ? `<span class="chg">${esc(c)}</span>` : esc(c)).join(', ') || (s.sub ? esc(fxText(M, k)) : '')}</td>`; }).join('')}<td style="width:14mm"></td></tr>`; }).join('')}</tbody></table>`);
+    const today = new Date(), day = `${today.getFullYear()}. ${today.getMonth() + 1}. ${today.getDate()}.`;
+    const tag = c => { const t = (M.C[c] || {}).t; return TYPE_TAG[t] && t !== '공통' ? `<i class="ps-tg">${TYPE_TAG[t]}</i>` : ''; };
+    const course = (c, cr2, cls = '') => `<span class="pc-c${cls}">${esc(c)}<span class="ps-nw">${tag(c)}<em>${cr2}</em></span></span>`;
+    const head = SEM4.map(k => { const st = M.st[k]; return `<th class="pc-sem">${Core.semName(k)}${st && st.fixed.length ? `<small>지정: ${st.fixed.map(x => `${esc(x.c)} ${x.cr}`).join(' · ')}</small>` : ''}</th>`; }).join('');
+    const rows = list.map(s => {
+      const who = `<td class="pc-no">${s.번호}</td><td class="pc-nm">${esc(s.이름)}<small>${s.sub ? fmtTime(s.sub.at) : s.progress ? '고르는 중' : '시작 안 함'}</small></td>`;
+      if (!s.sub) return `<tr class="pc-none">${who}<td colspan="${SEM4.length + 6}">미제출</td></tr>`;
+      const S = Core.makeState(M, { openFrom: '2-1', picks: Core.fromSems(s.sub.sems) }), cr = Core.credits(M, S);
+      const d = s.prev ? Core.diffSems(s.prev.sems, s.sub.sems) : {};
+      const by = { 일반: 0, 진로: 0, 융합: 0 };
+      const cells = SEM4.map(k => {
+        const sm = cr.sems[k]; if (!sm) return '<td></td>';
+        const plus = new Set((d[k] || {}).plus || []), minus = (d[k] || {}).minus || [];
+        const picks = sm.rows.filter(r => r.kind !== 'fixed');
+        picks.forEach(r => { const t = (M.C[r.c] || {}).t; by[t === '진로' || t === '융합' ? t : '일반'] += r.cr; });
+        const groups = {};
+        picks.forEach(r => { const g = (M.C[r.c] || {}).g || '기타'; (groups[g] = groups[g] || []).push(r); });
+        const html = Object.keys(groups).sort((a, b) => gIdx(a) - gIdx(b)).map(g => `<span class="pc-g"><b class="pc-gl">${esc(G_SHORT[g] || g)}</b>${groups[g].map(r => course(r.c, r.cr, plus.has(r.c) ? ' pc-chg' : '')).join('')}</span>`).join('');
+        return `<td>${html}${sm.empty ? `<span class="pc-emp">빈 칸 ${sm.empty}</span>` : ''}${minus.length ? `<small class="pc-minus">빠짐: ${minus.map(esc).join(', ')}</small>` : ''}</td>`;
+      }).join('');
+      const tot = cr.total.got, okT = tot === cr.std.subjectTotal, okB = !cr.basic.over;
+      return `<tr>${who}${cells}<td class="pc-n">${by.일반 || '–'}</td><td class="pc-n">${by.진로 || '–'}</td><td class="pc-n">${by.융합 || '–'}</td><td class="pc-n${okT ? '' : ' pc-bad'}">${tot}${okT ? '' : ' ✖'}</td><td class="pc-n${okB ? '' : ' pc-bad'}">${cr.basic.got}${okB ? '' : ' ✖'}</td><td></td></tr>`;
+    }).join('');
+    const anyPrev = list.some(s => s.sub && s.prev);
+    doPrint(`<style>@page{size:A4 landscape;margin:9mm 10mm}</style><div class="pclass">
+      <div class="pc-top"><h1>${ST.grade}학년 ${ST.cls}반 선택과목 결과</h1><span>${Core.schoolYear()}학년도 · ${esc(round)} · 뽑은 날 ${day} · 제출 ${list.filter(s => s.sub).length} / ${list.length}명</span></div>
+      <table class="pc-t"><colgroup><col class="pc-c1"><col class="pc-c2">${SEM4.map((k, i) => i < 3 ? `<col class="pc-s${i + 1}">` : '<col>').join('')}<col class="pc-cn"><col class="pc-cn"><col class="pc-cn"><col class="pc-cm"><col class="pc-cm"><col class="pc-ck"></colgroup>
+        <thead><tr><th rowspan="2">번호</th><th rowspan="2">이름</th><th colspan="${SEM4.length}">학생이 고른 과목(교과별로 묶음 · 숫자 = 학점)</th><th colspan="3">선택 학점(2·3학년)</th><th rowspan="2">교과 이수<br><small>기준 ${M.std.subjectTotal}</small></th><th rowspan="2">국·수·영<br><small>${M.std.basicMax} 이하</small></th><th rowspan="2">확인</th></tr>
+        <tr>${head}<th>일반</th><th>진로</th><th>융합</th></tr></thead>
+        <tbody>${rows}</tbody></table>
+      <p class="pc-lg"><b class="pc-gl">사회</b> 교과 &nbsp; <i class="ps-tg">진</i> 진로 선택 &nbsp; <i class="ps-tg">융</i> 융합 선택 &nbsp; 표시 없음 = 일반 선택 &nbsp; 숫자 = 학점${anyPrev ? ' &nbsp; <span class="pc-c pc-chg">밑줄</span> = 지난 회차와 바뀐 과목' : ''} &nbsp;·&nbsp; 선택 학점 = 2·3학년에 학생이 고른 과목만 더한 학점 · 교과 이수 = 1~3학년 학교 지정 과목까지 모두 더한 학점(창의적 체험활동 제외) · 기준을 벗어나면 ✖</p>
+    </div>`);
   }
   function printEach(list, round, M) {
     const today = new Date(), day = `${today.getFullYear()}. ${today.getMonth() + 1}. ${today.getDate()}.`;

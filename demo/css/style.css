@@ -455,6 +455,37 @@ button.chip{cursor:pointer;min-height:44px}
   #printArea .slip{display:inline-block;width:31%;margin:0 1% 4mm;border:1px dashed #555;padding:3mm;break-inside:avoid;font-size:11pt}
   #printArea .slip b{font-size:16pt;letter-spacing:2px}
   #printArea .page{break-after:page}
+  /* 반 결과: A4 가로, 학생 한 줄에 학기별 고른 과목을 교과별로 묶고 학점(2026-12-07) */
+  #printArea .pclass{font-size:7.4pt;line-height:1.25;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #printArea .pc-top{display:flex;align-items:baseline;justify-content:space-between;gap:4mm;border-bottom:1.5px solid #000;padding-bottom:1mm;margin-bottom:1.5mm}
+  #printArea .pc-top h1{margin:0;font-size:13pt;letter-spacing:1px}
+  #printArea .pc-top span{font-size:8pt;color:#333}
+  #printArea .pc-t{table-layout:fixed}
+  #printArea .pc-t col.pc-c1{width:7mm}
+  #printArea .pc-t col.pc-c2{width:17mm}
+  #printArea .pc-t col.pc-s1{width:46mm}
+  #printArea .pc-t col.pc-s2,#printArea .pc-t col.pc-s3{width:48mm}
+  #printArea .pc-t col.pc-cn{width:7.5mm}
+  #printArea .pc-t col.pc-cm{width:11mm}
+  #printArea .pc-t col.pc-ck{width:9mm}
+  #printArea .pc-t th,#printArea .pc-t td{padding:.6mm .9mm;border:1px solid #444;vertical-align:top}
+  #printArea .pc-t thead th{background:#ececec;text-align:center;vertical-align:middle;font-size:7.6pt;line-height:1.2}
+  #printArea .pc-t thead th small{display:block;font-weight:normal;font-size:6.5pt;color:#333}
+  #printArea .pc-t thead th.pc-sem small{text-align:left;margin-top:.4mm}
+  #printArea .pc-t td.pc-no{text-align:center}
+  #printArea .pc-t td.pc-nm{font-weight:bold;font-size:7.8pt}
+  #printArea .pc-t td.pc-nm small{display:block;font-weight:normal;font-size:6.3pt;color:#444}
+  #printArea .pc-t td.pc-n{text-align:center;vertical-align:middle;font-weight:bold;font-size:8pt}
+  #printArea .pc-t td.pc-bad{text-decoration:underline}
+  #printArea .pc-t tr.pc-none td{color:#555}
+  #printArea .pc-g{display:block;margin:0 0 .35mm;padding-left:.2mm}   /* 교과 하나에 한 줄(넘치면 아래로) */
+  #printArea .pc-gl{display:inline-block;font-weight:bold;font-size:6.4pt;line-height:1;background:#dcdcdc;padding:.35mm .7mm;margin-right:.7mm;border-radius:.6mm;vertical-align:1px}
+  #printArea .pc-c{display:inline;margin-right:1.1mm}
+  #printArea .pc-c em{font-style:normal;color:#444;font-size:6.8pt;margin-left:.5mm}
+  #printArea .pc-c.pc-chg{font-weight:bold;text-decoration:underline}
+  #printArea .pc-emp{display:inline-block;font-weight:bold;border:1px dashed #000;padding:0 .8mm}
+  #printArea .pc-minus{display:block;font-size:6.5pt;color:#333}
+  #printArea .pc-lg{font-size:6.8pt;color:#222;margin:1.2mm 0 0}
   /* 학생별 선택과목 확인서: A4 세로 한 장(담임 출력물, 2026-12-07) */
   #printArea .psheet{break-after:page;font-size:8.2pt;line-height:1.22;-webkit-print-color-adjust:exact;print-color-adjust:exact;display:flex;flex-direction:column;min-height:274mm}   /* 남는 아래쪽은 확인란이 채움(A4 세로 281mm 안) */
   #printArea .psheet:last-child{break-after:auto}
