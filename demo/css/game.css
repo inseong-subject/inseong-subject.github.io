@@ -369,3 +369,56 @@ button.chip{min-width:44px;justify-content:center}
 .roof-dlg:focus-visible{outline:3px dashed #fff;outline-offset:4px}
 .jobs-win h2 .roof-n{color:var(--gold-l)}
 @media (prefers-reduced-motion:reduce){.roof-dlg .nx{animation:none}}
+/* 옥상 제출: 제출서(종이) + '제출 완료' 도장 + 접힌 '열린 다른 길' */
+.subpaper{position:relative;width:min(100% - 16px,780px);margin:0 8px 22px;padding:22px 22px 18px;color:var(--ink);background:var(--paperTex,#f3e2b8) 0 0/64px 64px;image-rendering:pixelated;
+  box-shadow:0 0 0 3px #b88a50,0 0 0 6px var(--ink),0 10px 0 6px #0003}
+.subpaper h2{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 12px;color:#5c2a0c;font-weight:400;font-size:22px}
+.subpaper h2 small{font-size:14px;color:#7a4f36}
+.sp-body{position:relative}
+.sp-me{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:0 0 12px;box-shadow:0 0 0 2px #7a4f36}
+.sp-me>div{display:flex;flex-direction:column;padding:6px 10px;box-shadow:0 0 0 1px #b88a50}
+.sp-me .sp-job{grid-column:1/-1;flex-direction:row;align-items:center;gap:10px;background:#fff3c4aa}
+.sp-me dt{font-size:12px;color:#7a4f36}.sp-me dd{margin:0;font-size:16px}
+.sp-me .sp-job dd b{color:#8a4b00;font-weight:400;font-size:18px}.sp-me .sp-job dd small{font-size:13px;color:#6b5a3a}
+.sp-t{width:100%;border-collapse:collapse;font-size:15px}
+.sp-t th,.sp-t td{border:2px solid #b88a50;padding:6px 8px;text-align:left;vertical-align:middle}
+.sp-t thead th{background:#e8d2a0;font-weight:400;font-size:13px;color:#5c2a0c}
+.sp-t tbody th{font-weight:400;white-space:nowrap;width:1%;color:#5c2a0c}
+.sp-t td.n,.sp-t th.n{text-align:right;white-space:nowrap;width:1%}.sp-t td.n small{color:#7a4f36}
+.sp-t tr.emp td{background:#ffe1d6aa}
+.sp-c{display:inline-block;margin:2px 6px 2px 0;padding:1px 6px;background:#fffbea;box-shadow:0 0 0 1px #b88a50}
+.sp-n{display:inline-block;margin:2px 6px 2px 0;color:#7a6a4a;font-size:13px}
+.sp-e{display:inline-block;margin:2px 0;padding:1px 6px;background:var(--warn);color:#fff;font-size:13px}
+.sp-j{margin:8px 0 0;font-size:14px}
+.sp-chk{display:flex;flex-wrap:wrap;gap:6px 16px;list-style:none;margin:12px 0 0;padding:0;font-size:14px}
+.sp-chk li::before{content:'· ';color:#7a4f36}.sp-chk li.ok::before{content:'✔ ';color:var(--ok)}.sp-chk li.bad{color:#b4231c}.sp-chk li.bad::before{content:'! ';color:#b4231c}
+.sp-chk small{color:#7a6a4a}
+.sp-sign{margin:16px 0 0;padding-top:10px;border-top:2px dashed #b88a50;font-size:15px}
+.sp-sign p{margin:0 0 8px}
+.sp-who{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px 14px;min-height:58px;color:#7a4f36}
+.sp-who b{font-weight:400;font-size:18px;color:var(--ink)}
+.stamp{position:relative;display:flex;flex-direction:column;align-items:center;padding:4px 12px 3px;color:#c8323c;background:#fff6;transform:rotate(-12deg);pointer-events:none;opacity:.94;
+  box-shadow:inset 0 0 0 3px #c8323c,inset 0 0 0 5px #fff6,inset 0 0 0 7px #c8323c;font-family:'Galmuri14',monospace}
+.stamp b{font-weight:400;font-size:24px;line-height:1.15;letter-spacing:2px}
+.stamp small{font-size:12px}
+.stamp.go{animation:stampIn .36s steps(5) both}
+@keyframes stampIn{0%{transform:rotate(-12deg) scale(2.6);opacity:0}70%{transform:rotate(-12deg) scale(.9);opacity:1}100%{transform:rotate(-12deg) scale(1);opacity:.94}}
+.subpaper.thud{animation:thud .24s .3s steps(3)}
+@keyframes thud{50%{transform:translateY(4px)}}
+.subpaper .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+.subpaper .acts.busy{opacity:.5;pointer-events:none}
+.pxbtn.sp-go{font-size:18px;padding:12px 20px}
+.other-win{width:min(100% - 16px,1100px)}
+.other-win summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-height:44px;cursor:pointer;list-style:none;font-size:18px;color:#fff}
+.other-win summary::-webkit-details-marker{display:none}
+.other-win summary b{font-weight:400;color:var(--gold-l)}
+.other-win summary small{font-size:13px;color:var(--muted);margin-left:auto}
+.other-win summary small::after{content:' ▼'}.other-win[open] summary small::after{content:' ▲'}
+.subm-note{width:min(100% - 16px,780px);margin:4px 8px 18px;text-align:center;color:#34406a}
+@media (max-width:560px){
+  .subpaper{padding:18px 12px 14px}.subpaper h2{font-size:19px}
+  .sp-me{grid-template-columns:repeat(2,minmax(0,1fr))}.sp-me>div:nth-child(3){grid-column:1/-1}
+  .sp-t{font-size:14px}.sp-t th,.sp-t td{padding:5px 5px}
+  .stamp b{font-size:21px}
+}
+@media (prefers-reduced-motion:reduce){.stamp.go,.subpaper.thud{animation:none}}

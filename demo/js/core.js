@@ -115,7 +115,9 @@
     // 기준 이름에 '예시'가 있으면(커리어넷 예시 등) 공식 기준이 아님. 공식 기준을 앞에, 예시를 뒤에
     majors.forEach(m => { m.rules.forEach(r => { if (/예시/.test(r.u)) r.ex = true; }); m.rules.sort((a, b) => a.ex - b.ex); });
     const std = Object.assign({}, DEFAULT_STD, opt.std || {});
-    return { year, stages, st, C, PRE, NEXT, offer, fixedAt, majors: majors.filter(m => m.rules.length), allMajors: majors, byId, std, problems };
+    // 직업설명 탭: 직업명 → 한 줄 설명(학과 소개의 '졸업 후 하는 일', 2026-12-07)
+    const jobDesc = {}; (d.jobs || []).forEach(r => { const n = String(r['직업명'] || '').trim(), t = String(r['한줄설명'] || '').trim(); if (n && t) jobDesc[n] = t; });
+    return { year, stages, st, C, PRE, NEXT, offer, fixedAt, majors: majors.filter(m => m.rules.length), allMajors: majors, byId, std, problems, jobDesc };
   }
 
   /* ───── 학생 상태 ───── */
