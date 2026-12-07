@@ -245,7 +245,7 @@
     }
     await line('규칙은 간단하다. 계열은 네 직업, 과목은 스킬, 학교 건물의 층은 학년이다. 2층은 1학년, 3층은 2학년, 4층은 3학년.', { g, mode: 'idle' });
     await line('교실마다 정해진 칸만큼 스킬을 익힐 수 있다. 어떤 스킬은 앞 학기에 다른 스킬을 먼저 익혀야 열리지.', { g });
-    await line('옥상에 오르면 지금 스킬로 전직할 수 있는 학과를 보여 주마. 하나로 정해 주지는 않는다. 준비됐느냐?', { g, wait: false });
+    await line('빈 칸을 모두 채우면 옥상 문이 열린다. 옥상에서는 지금 스킬로 전직할 수 있는 학과를 보여 주마. 하나로 정해 주지는 않는다. 준비됐느냐?', { g, wait: false });
     await choose(['모험 시작 ▶'], g);
     setMode('happy'); scene.burst(10);
     enterSchool(true);
@@ -403,7 +403,7 @@
     if (G.readonly) return '지금은 고르는 기간이 아니다. 둘러보기만 하거라.';
     if (cr.basic.over) return `국어·수학·영어가 ${cr.basic.got}학점이다! ${cr.basic.max}학점을 넘으면 안 된다. 하나를 다른 과목으로 바꾸거라.`;
     if (!S.picks.size) return `${floorOf(firstOpenStage())}층 교실에서 ${Core.semName(firstOpenStage())} 스킬부터 익혀 보거라. 가고 싶은 학과가 있으면 '전직 안내'에서 길을 먼저 봐도 좋다.`;
-    if (empty) return `아직 빈 칸이 ${empty}개 남았다. 다 채우고 옥상에 오르면 전직할 수 있는 학과를 세어 주마.`;
+    if (empty) return `아직 빈 칸이 ${empty}개 남았다. 다 채워야 옥상 문이 열린다. 옥상에 오르면 전직할 수 있는 학과를 세어 주마.`;
     return '칸을 다 채웠구나! 5층 가운데 계단으로 옥상에 올라가 마음에 드는 학과로 전직하고, 제출서를 내거라.';
   }
   // 학교 지도 위 모자 한마디(그림은 캔버스라 그린 뒤 붙임)
@@ -1220,8 +1220,28 @@
 
   /* ───── 학교 지도(본관) ───── */
   function floorEmpty(g) { const cr = Core.credits(M, S); return Core.SEMS.filter(k => +k[0] === g && Core.isOpen(S, k)).reduce((a, k) => a + (cr.sems[k].empty || 0), 0); }
+  // 옥상 문: 스킬 빈 칸을 다 채워야 열림(2026-12-08 선생님). 둘러보기(고르는 기간 아님)는 고칠 수 없으니 열어 둠
+  const roofLock = () => G.readonly ? 0 : Core.emptySlots(M, S);
+  // 빈 칸 채우러: 가장 앞 학기의 덜 찬 교실(학기 순서대로 채우니 앞 학기부터)
+  function firstGap() {
+    const cr = Core.credits(M, S), k = Core.SEMS.find(q => Core.isOpen(S, q) && cr.sems[q].empty); if (!k) return null;
+    const n = floorOf(k), R = floorRoles(n), room = Object.keys(R).find(x => R[x].kind === 'skill' && R[x].k === k && R[x].state !== 'done');
+    return { k, n, room, label: room ? R[room].label : '교실' };
+  }
+  function openRoofLock(from) {
+    const cr = Core.credits(M, S), gaps = Core.SEMS.filter(k => Core.isOpen(S, k) && cr.sems[k].empty), f = firstGap(), st = from === 5;
+    sheet(`<h2>${ic(st ? 'route' : 'lock', '#24407a', 'x2')} ${st ? '가운데 계단 <small>5층</small>' : '옥상 문이 잠겨 있어요'}</h2>
+      <p>${st ? '계단을 올라가 보니 옥상 문이 잠겨 있다… ' : ''}스킬 빈 칸을 모두 채워야 옥상 문이 열려요. 옥상에서 전직하고 제출서를 내요.</p>
+      <div class="box warn">${ic('lock', '#7a4a00')} 남은 빈 칸 <b>${roofLock()}개</b> · ${gaps.map(k => `${esc(Core.semName(k))} ${cr.sems[k].empty}칸`).join(' · ')}</div>
+      <div class="acts col">${f ? `<button class="pxbtn" type="button" data-fill>▶ 빈 칸 채우러 가기 · ${f.n}층 ${esc(f.label)}</button>` : ''}${st && (!f || f.n !== 4) ? '<button class="pxbtn plain" type="button" data-go="4">▼ 4층으로 내려가기</button>' : ''}<button class="pxbtn plain" type="button" data-no>${st ? '계단에서 내려와 머무르기' : '닫기'}</button></div>`);
+    $('#sheetBody').onclick = e => {
+      if (e.target.closest('[data-no]')) return closeSheet();
+      if (e.target.closest('[data-fill]') && f) { closeSheet(); sfx('step'); G.stage = f.k; goRoom(f.n, f.room); return; }
+      const b = e.target.closest('[data-go]'); if (b) { closeSheet(); sfx('step'); goFloor(+b.dataset.go, from); }
+    };
+  }
   function floorBadge(n) {
-    if (n === 6) { const e = Core.ending(M, S); return `열린 길 ${e.open.length}갈래`; }
+    if (n === 6) { const lk = roofLock(); if (lk) return `잠김 · 빈 칸 ${lk}`; const e = Core.ending(M, S); return `열린 길 ${e.open.length}갈래`; }
     if (n === 1) return '나가기';
     if (n === 5) return '';
     const g = n - 1, ks = Core.SEMS.filter(k => +k[0] === g);
@@ -1250,6 +1270,7 @@
     if (G.walking) return;
     if (to === 1) return confirmExit();
     from = from || G.floor || floorOf(G.stage);
+    if (to === 6 && from !== 6 && roofLock()) return openRoofLock(from);   // 옥상 문: 빈 칸을 다 채워야 열림(2026-12-08 선생님)
     if (to === 6 && from !== 5 && from !== 6) { to = 5; G.hint = '__stair'; }   // 옥상은 5층 가운데 계단으로만(학교 지도에서 바로 못 감)
     if (BLD && BLD.cv.isConnected && $('#bld') && to !== from) { G.walking = true; try { BLD.focus(to); await BLD.climb(from === 6 ? 5 : from, to === 6 ? 5 : to); } finally { G.walking = false; } G.move = null; }
     else G.move = to !== from ? { from } : null;
@@ -1266,7 +1287,7 @@
   const HOME = { 1: '한별', 2: '가온누리', 3: '아람' };
   function floorRoles(n) {
     const R = {}, g = n - 1;
-    R.__stair = { kind: 'stairs', label: '가운데 계단', sub: n === 5 ? '▲옥상 ▼4층' : `▲${n + 1}층 ▼${n - 1}층` };
+    R.__stair = { kind: 'stairs', label: '가운데 계단', sub: n === 5 ? (roofLock() ? '▲옥상(잠김) ▼4층' : '▲옥상 ▼4층') : `▲${n + 1}층 ▼${n - 1}층` };
     if (n === 2) {
       const by = new Map(), add = (key, c, k) => { if (!by.has(key)) by.set(key, []); if (!by.get(key).some(x => x.c === c)) by.get(key).push({ c, k }); };
       ['1-1', '1-2'].forEach(k => {
@@ -1306,7 +1327,7 @@
     G.floor = n; G.roles = floorRoles(n);
     const g = n - 1, cr = Core.credits(M, S), ks = Core.SEMS.filter(k => +k[0] === g);
     const tip = n === 2 ? '1학년 과목은 학교가 정한 기본 스킬이라 이미 익혔어요. 교실을 눌러 교과 설명을 보세요.'
-      : n === 5 ? '특별실 층이에요. 도서실에서 모험 기록(학점표)을 보고, 계단으로 옥상에 올라가 전직할 학과를 확인해요.'
+      : n === 5 ? `특별실 층이에요. 도서실에서 모험 기록(학점표)을 보고, 계단으로 옥상에 올라가 전직할 학과를 확인해요.${roofLock() ? ` 옥상 문은 스킬 빈 칸을 다 채워야 열려요(남은 빈 칸 ${roofLock()}개).` : ''}`
       : `번호가 붙은 교실이 스킬 수련장이에요. 교실마다 정해진 칸만큼 스킬을 익혀요. 학기 순서대로: 앞 학기 교실을 다 채우면 다음 학기 교실이 열려요. ${ks.filter(k => Core.isOpen(S, k)).length ? '' : '(이 층 학기는 이미 들은 기록이에요)'}`;
     const sums = ks.length && n <= 4 ? `<div class="fsum">${ks.map(k => { const c = cr.sems[k]; const j = jointOf(k).reduce((a, x) => a + (+x.cr || 0), 0); return `<span><b>${Core.semName(k)}</b> ${c.got}/${c.planned}학점 ${bar(c.got, c.planned)}${c.empty ? ` 빈 칸 ${c.empty}` : ''}${j ? ` · 공동 +${j}` : ''}</span>`; }).join('')}</div>` : '';
     return `<div class="fhead"><div class="bstrip pxbox" id="bstrip"></div>
@@ -1451,6 +1472,7 @@
   }
   // 계단: 오르기·내리기
   function openStairs(n) {
+    if (n === 5 && roofLock()) return openRoofLock(5);
     const up = n === 5 ? { to: 6, t: '옥상으로 올라가기 · 전직' } : { to: n + 1, t: `${n + 1}층으로 올라가기 · ${FLOOR_T[n + 1]}` };
     const down = n === 2 ? { to: 1, t: '1층으로 내려가기 · 학교 밖으로' } : { to: n - 1, t: `${n - 1}층으로 내려가기` };
     const empty = n >= 3 && n <= 4 ? floorEmpty(n - 1) : 0;
