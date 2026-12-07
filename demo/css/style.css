@@ -500,4 +500,6 @@ button.chip{cursor:pointer;min-height:44px}
   #printArea .ps-sign .ps-op{font-size:8.5pt;color:#333;margin-top:1mm}
   #printArea .ps-sign .ps-opbox{flex:1;min-height:8mm;border:1px solid #888;margin-bottom:2mm}
   #printArea .ps-sign .ps-sg{margin-top:auto;text-align:right;font-size:9.5pt;padding-top:3mm}
+  #printArea .ps-sign .ps-dt{margin:auto 0 0;text-align:right;font-size:9.5pt;padding-top:3mm}   /* 확인한 날(학생·학부모가 손으로) */
+  #printArea .ps-sign .ps-dt + .ps-sg{margin-top:0;padding-top:2.5mm}
 }
