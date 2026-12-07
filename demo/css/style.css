@@ -382,6 +382,7 @@ button.chip{cursor:pointer;min-height:44px}
 /* 반 결과 표: 학기마다 고른 과목을 교과별로 한 줄씩 + 학점(인쇄와 같은 묶음, 2026-12-07) */
 .cltable th.sem,.cltable td.sem{min-width:170px}
 .cltable td.nm{min-width:84px}
+.cltable th.jt{min-width:110px}
 .cltable th .pc-fx{display:block;font-size:10px;line-height:1.5;color:#6b6250;margin-top:2px}
 .cltable .pc-g{display:block;margin:0 0 4px;line-height:1.5}
 .cltable .pc-gl,.cltable-lg .pc-gl{display:inline-block;font-weight:400;font-size:10px;line-height:1;padding:2px 4px;background:#ddd2b0;color:#3b3320;margin-right:4px;vertical-align:1px}

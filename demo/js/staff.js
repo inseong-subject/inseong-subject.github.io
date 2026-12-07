@@ -4,9 +4,6 @@
  * - 관리자(관리자 코드): + 자료 올리기(엑셀·CSV → 미리 보기·검사 → 반영·되돌리기), 회차·설정, 교사 코드, 기록 */
 (function () {
   'use strict';
-  const FN = { 인문: '인문계열', 사회: '사회·경상계열', 자연: '자연계열', 공학: '공학계열', 의약: '의약계열', 교육: '교육계열' };
-  // 옥상에서 전직한 학과(학생이 고른 희망 학과, 캐릭터 칸 끝 학과ID, 2026-12-05)
-  const jobName = (M, ch) => ch && ch.j ? (M && M.byId[ch.j] ? M.byId[ch.j].n : String(ch.j)) : '';
   const { esc, ic, fmtTime, toast, sheet, closeSheet, $ } = App;
   const SITE = 'https://inseong-subject.github.io/';
   const ST = { role: null, grade: 1, cls: 1, tab: '', data: null, admin: null, files: [] };
@@ -74,9 +71,6 @@
     return Core.buildModel(B.data, { year, std: { subjectTotal: +st.교과기준 || 174, basicMax: +st.기초상한 || 81 } });
   }
   const semList = (sems, k) => { const v = sems && sems[k]; return Array.isArray(v) ? v : Core.list(v); };
-  // 고를 칸 없이 지정 과목만 있는 학기(3학년 2학기 등)면 그 과목들 — 빈 칸 대신 보여 줌
-  const fixedOnly = (M, k) => { const s = M && M.st[k]; return s && !s.blocks.length ? s.fixed.map(x => x.c) : []; };
-  const fxText = (M, k) => fixedOnly(M, k).length ? '지정: ' + fixedOnly(M, k).join(', ') : '';
 
   /* ───── 반별 결과 + 인쇄 ───── */
   async function vClass() {
@@ -88,7 +82,7 @@
     const rows = list.map(s => {
       const P = classPick(M, s);
       const who = `<td class="c">${s.번호}</td><td class="nm">${esc(s.이름)}<br>${s.sub ? `<small>제출 ${fmtTime(s.sub.at)}</small>` : s.progress ? `<small class="chg">고르는 중 ${fmtTime(s.progress.at)}</small>` : '<small class="chg">시작 안 함</small>'}</td>`;
-      const info = s.sub ? `${esc((s.sub.top || '').split('/').slice(0, 3).join(', '))}${s.sub.char && s.sub.char.c ? `<br><small>계열: ${esc(FN[s.sub.char.c] || s.sub.char.c)}</small>` : ''}${jobName(M, s.sub.char) ? `<br><small>전직: <b>${esc(jobName(M, s.sub.char))}</b></small>` : ''}${s.sub.joint ? `<br><small>공동 교육과정: ${esc(s.sub.joint)}</small>` : ''}` : '';
+      const info = s.sub && s.sub.joint ? esc(s.sub.joint) : '';   // 공동 교육과정(학생이 적은 계획). 학과(열린 길·계열·전직)는 넣지 않음(2026-12-07 선생님)
       if (!P) return `<tr class="none">${who}<td colspan="${SEM4.length + 1}" class="note">아직 내지 않았어요</td><td>${info}</td></tr>`;
       const { cr, by } = P;
       return `<tr>${who}${P.cells.map(h => `<td class="sem">${h}</td>`).join('')}<td class="crd"><span>일반 <b>${by.일반}</b></span><span>진로 <b>${by.진로}</b></span><span>융합 <b>${by.융합}</b></span><span class="${P.okT ? '' : 'chg'}">이수 <b>${cr.total.got}</b>${P.okT ? '' : ' ✖'}</span><span class="${P.okB ? '' : 'chg'}">국수영 <b>${cr.basic.got}</b>${P.okB ? '' : ' ✖'}</span></td><td>${info}</td></tr>`;
@@ -97,12 +91,12 @@
     view().innerHTML = `<section class="win"><h2>${ic('users', '#ffe08a')} ${ST.grade}학년 ${ST.cls}반 결과 <span class="badge gold">${esc(round)}</span></h2>${picker(false)}
       <p>제출 <b>${done.length}</b> / ${list.length}명${not.length ? ` · 아직: ${not.map(s => `${s.번호}번 ${esc(s.이름)}`).join(', ')}` : ''}</p>
       <div class="row"><button class="pxbtn" type="button" id="pClass">${ic('printer', '#1a1230')} 반 결과 인쇄(A4)</button><button class="pxbtn plain" type="button" id="pEach">학생별 확인서 인쇄(학생·학부모 확인)</button><button class="pxbtn plain" type="button" id="csv">CSV로 받기</button></div>
-      <div class="scroll" style="margin-top:12px"><table class="stable cltable"><thead><tr><th>번호</th><th>이름 · 제출</th>${SEM4.map(k => `<th class="sem">${semHead(M, k)}</th>`).join('')}<th>학점</th><th>열린 길(앞 3) · 계열 · 전직 · 공동 교육과정</th></tr></thead><tbody>${rows || '<tr><td colspan="8">학생이 없어요(명렬표를 올렸는지 확인)</td></tr>'}</tbody></table></div>
+      <div class="scroll" style="margin-top:12px"><table class="stable cltable"><thead><tr><th>번호</th><th>이름 · 제출</th>${SEM4.map(k => `<th class="sem">${semHead(M, k)}</th>`).join('')}<th>학점</th><th class="jt">공동 교육과정</th></tr></thead><tbody>${rows || '<tr><td colspan="8">학생이 없어요(명렬표를 올렸는지 확인)</td></tr>'}</tbody></table></div>
       <p class="note cltable-lg"><b class="pc-gl">사회</b> 교과별로 묶음 · <i class="ps-tg ps-tg-진">진</i> 진로 선택 · <i class="ps-tg ps-tg-융">융</i> 융합 선택 · 표시 없음 = 일반 선택 · 숫자 = 학점<br>학점 칸: 일반·진로·융합 = 2·3학년에 고른 과목의 학점, 이수 = 1~3학년 교과 이수 학점(기준 ${M ? M.std.subjectTotal : 174}), 국수영 = 국어·수학·영어 합(${M ? M.std.basicMax : 81} 이하). 기준을 벗어나면 ✖<br>굵은 빨간 글자 = 앞 회차 제출본과 달라진 과목. 이 프로그램은 계획과 수요 파악용이에요. 실제 수강 신청·변경 승인은 학교 절차를 따릅니다.</p></section>`;
     bindPicker();
     $('#pClass').onclick = () => printClass(list, round, M);
     $('#pEach').onclick = () => printEach(list, round, M);
-    $('#csv').onclick = () => download(`${ST.grade}학년${ST.cls}반_선택결과.csv`, [['번호', '이름', '제출시각', ...SEM4.map(Core.semName), '열린 길', '계열', '전직 학과', '공동 교육과정']].concat(list.map(s => [s.번호, s.이름, s.sub ? s.sub.at : '', ...SEM4.map(k => semList(s.sub && s.sub.sems, k).join('/') || (s.sub ? fxText(M, k) : '')), s.sub ? s.sub.top || '' : '', s.sub && s.sub.char ? FN[s.sub.char.c] || '' : '', s.sub ? jobName(M, s.sub.char) : '', s.sub ? s.sub.joint || '' : ''])));
+    $('#csv').onclick = () => download(`${ST.grade}학년${ST.cls}반_선택결과.csv`, csvClass(list, M));
   }
   // 인쇄 칸에 그림(학교 교표)이 있으면 다 불러온 뒤 인쇄(못 불러오면 그림만 빼고)
   async function doPrint(html) {
@@ -120,25 +114,44 @@
   const G_ORDER = ['국어', '수학', '영어', '사회', '과학', '체육', '예술', '정보', '제2외국어·한문', '교양'];
   const G_SHORT = { '제2외국어·한문': '외국어·한문' };
   const gIdx = g => { const i = G_ORDER.indexOf(g); return i < 0 ? 99 : i; };
-  // 학생 한 명의 학기별 고른 과목(교과별 묶음 html)과 선택 학점(일반·진로·융합) — 반 결과 화면과 인쇄가 같이 씀
+  // 학생 한 명의 학기별 고른 과목(교과별 묶음: 화면·인쇄용 html, CSV용 글자)과 선택 학점(일반·진로·융합) — 반 결과 화면·인쇄·CSV가 같이 씀
   function classPick(M, s) {
     if (!s.sub || !M) return null;
     const cr = Core.credits(M, Core.makeState(M, { openFrom: '2-1', picks: Core.fromSems(s.sub.sems) }));
     const d = s.prev ? Core.diffSems(s.prev.sems, s.sub.sems) : {};
     const by = { 일반: 0, 진로: 0, 융합: 0 };
     const tag = c => { const t = (M.C[c] || {}).t; return TYPE_TAG[t] && t !== '공통' ? `<i class="ps-tg ps-tg-${TYPE_TAG[t]}">${TYPE_TAG[t]}</i>` : ''; };
+    const texts = [], chg = [];
     const cells = SEM4.map(k => {
-      const sm = cr.sems[k]; if (!sm) return '';
+      const sm = cr.sems[k]; if (!sm) { texts.push(''); return ''; }
       const plus = new Set((d[k] || {}).plus || []), minus = (d[k] || {}).minus || [];
       const picks = sm.rows.filter(r => r.kind !== 'fixed'), groups = {};
       picks.forEach(r => { const C = M.C[r.c] || {}; by[C.t === '진로' || C.t === '융합' ? C.t : '일반'] += r.cr; (groups[C.g || '기타'] = groups[C.g || '기타'] || []).push(r); });
-      return Object.keys(groups).sort((a, b) => gIdx(a) - gIdx(b)).map(g => `<span class="pc-g"><b class="pc-gl">${esc(G_SHORT[g] || g)}</b>${groups[g].map(r => `<span class="pc-c${plus.has(r.c) ? ' pc-chg chg' : ''}">${nameTail(r.c, `${tag(r.c)}<em>${r.cr}</em>`)}</span>`).join('')}</span>`).join('')
+      const gs = Object.keys(groups).sort((a, b) => gIdx(a) - gIdx(b));
+      const ty = c => { const t = (M.C[c] || {}).t; return t === '진로' || t === '융합' ? t + ' ' : ''; };
+      texts.push(gs.map(g => `${g}: ${groups[g].map(r => `${r.c}(${ty(r.c)}${r.cr})`).join(', ')}`).concat(sm.empty ? [`빈 칸 ${sm.empty}`] : []).join('\n'));
+      if (plus.size || minus.length) chg.push(`${Core.semName(k)} ${[...plus].map(c => '+' + c).concat(minus.map(c => '-' + c)).join(' ')}`);
+      return gs.map(g => `<span class="pc-g"><b class="pc-gl">${esc(G_SHORT[g] || g)}</b>${groups[g].map(r => `<span class="pc-c${plus.has(r.c) ? ' pc-chg chg' : ''}">${nameTail(r.c, `${tag(r.c)}<em>${r.cr}</em>`)}</span>`).join('')}</span>`).join('')
         + (sm.empty ? `<span class="pc-emp">빈 칸 ${sm.empty}</span>` : '') + (minus.length ? `<small class="pc-minus chg">빠짐: ${minus.map(esc).join(', ')}</small>` : '');
     });
-    return { cr, by, cells, okT: cr.total.got === cr.std.subjectTotal, okB: !cr.basic.over };
+    const empty = ALL6.reduce((a, k) => a + (cr.sems[k] ? cr.sems[k].empty : 0), 0);
+    return { cr, by, cells, texts, chg, empty, okT: cr.total.got === cr.std.subjectTotal, okB: !cr.basic.over };
   }
   const nameTail = (c, after) => { const i = c.lastIndexOf(' '); return `${i > 0 ? esc(c.slice(0, i + 1)) : ''}<span class="ps-nw">${esc(i > 0 ? c.slice(i + 1) : c)}${after}</span>`; };
   const semHead = (M, k) => { const st = M && M.st[k]; return `${Core.semName(k)}${st && st.fixed.length ? `<small class="pc-fx">지정: ${st.fixed.map(x => `${esc(x.c)} ${x.cr}`).join(' · ')}</small>` : ''}`; };
+  /* 반 결과 CSV(2026-12-07 선생님: 과목 선택 정보만, 학과 정보는 빼고): 학생 한 줄, 학기 칸 안에서 교과마다 줄 바꿈
+   * 번호·이름·제출 시각 | 학기 4칸 | 일반·진로·융합 선택 학점 | 교과 이수 학점 | 국·수·영 학점 | 기준 확인 | 지난 회차와 달라진 과목 | 공동 교육과정 */
+  const csvTime = iso => { const d = new Date(iso); return isNaN(d) ? String(iso || '') : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  function csvClass(list, M) {
+    const head = ['번호', '이름', '제출 시각', ...SEM4.map(Core.semName), '일반 선택 학점', '진로 선택 학점', '융합 선택 학점', `교과 이수 학점(기준 ${M ? M.std.subjectTotal : 174})`, `국·수·영 학점(${M ? M.std.basicMax : 81} 이하)`, '기준 확인', '지난 회차와 달라진 과목', '공동 교육과정'];
+    return [head].concat(list.map(s => {
+      const P = classPick(M, s);
+      if (!P) return [s.번호, s.이름, s.progress ? '미제출(고르는 중)' : '미제출', ...SEM4.map(() => ''), '', '', '', '', '', '', '', ''];
+      const { cr, by } = P;
+      const bad = [P.okT ? '' : `이수 학점 ${cr.total.got}`, P.okB ? '' : `국수영 ${cr.basic.got}`, P.empty ? `빈 칸 ${P.empty}` : ''].filter(Boolean);
+      return [s.번호, s.이름, csvTime(s.sub.at), ...P.texts, by.일반, by.진로, by.융합, cr.total.got, cr.basic.got, bad.length ? '확인 필요: ' + bad.join(', ') : '맞음', P.chg.join(' / '), s.sub.joint || ''];
+    }));
+  }
   function printClass(list, round, M) {
     const today = new Date(), day = `${today.getFullYear()}. ${today.getMonth() + 1}. ${today.getDate()}.`;
     const head = SEM4.map(k => `<th class="pc-sem">${semHead(M, k)}</th>`).join('');
