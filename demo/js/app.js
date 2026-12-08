@@ -897,7 +897,7 @@
         <div class="sp-job"><dt>전직(희망 학과)</dt><dd>${jm ? `${ic('crown', '#b87d12', 'sm')} <b>${esc(jobTitle(jm))}</b>` : tg ? `아직 안 함 <small>(전직 목표: ${esc(tg.n)})</small>` : '아직 안 함'}</dd></div></dl>
       <table class="sp-t"><thead><tr><th>학기</th><th>고른 과목</th><th class="n">학점</th></tr></thead><tbody>${rows}</tbody></table>
       ${jointTotal() ? `<p class="sp-j">공동 교육과정 +${jointTotal()}학점</p>` : ''}
-      <ul class="sp-chk"><li class="${I.empty ? 'bad' : 'ok'}">${I.empty ? `빈 칸 ${I.empty}개` : '빈 칸 없음'}</li><li class="${cr.basic.over ? 'bad' : 'ok'}">국어·수학·영어 ${cr.basic.got}학점 <small>(${cr.basic.max}학점 이하)</small></li><li>교과 이수학점 ${cr.total.got}/${cr.total.planned}</li></ul>
+      <ul class="sp-chk"><li class="${I.empty ? 'bad' : 'ok'}">${I.empty ? `빈 칸 ${I.empty}개` : '빈 칸 없음'}</li><li class="${cr.basic.over ? 'bad' : 'ok'}">국어·수학·영어 <b>${cr.basic.got}학점</b> <small>(${cr.basic.max}학점 이하)</small></li><li>교과 이수학점 <b>${cr.total.got}/${cr.total.planned}</b></li></ul>
       <div class="sp-sign"><p>위와 같이 선택과목을 담임 선생님께 냅니다.</p><span class="sp-who">이름 <b>${esc(ME.me.이름 || '')}</b>
         <span class="stamp" id="subStamp"${I.same ? '' : ' hidden'}><b>제출 완료</b><small>${I.same ? esc(fmtTime(I.last.at)) : ''}</small></span></span></div></div>`;
   }
@@ -1045,7 +1045,7 @@
       : isNew ? `모험을 시작하면 계열은 바꿀 수 없어요(바꾸려면 ‘처음부터 다시 하기’). 학과를 정해 주는 게 아니라, 계열에 맞는 스킬에 표시를 붙이고 옥상에서 그 계열 학과를 먼저 보여 줘요. 아직 모르겠으면 ‘나중에 정하기’를 골라도 돼요.`
       : `아직 계열을 정하지 않았어요. 여기서 한 번 정할 수 있고, 정한 뒤에는 ‘처음부터 다시 하기’로만 바꿀 수 있어요.`;
     return `<div class="charx${fixed ? ' fixed' : ''}">
-      <div class="lu pxbox" id="luBox"><h2 class="lu-t">${ic('users', '#ffe08a')} ${fixed ? '내 계열' : '계열 고르기'} <small>= 내 직업</small></h2><canvas id="luCv" width="192" height="108" aria-hidden="true"></canvas><p class="lu-hint" id="luHint"></p></div>
+      <div class="lu pxbox" id="luBox"><h2 class="lu-t">${ic('users', '#ffe08a')} ${fixed ? '내 계열' : '계열 고르기'} <small>= 내 직업</small></h2><canvas id="luCv" width="192" height="108" aria-hidden="true"></canvas></div>
       ${fixed ? '' : `<div class="lu-pick" role="group" aria-label="계열 고르기">${CAMP.map(c => `<button type="button" class="cbtn" data-cls="${esc(c)}" aria-pressed="false"><canvas width="8" height="12" aria-hidden="true"></canvas><span><b><i class="ln">${esc(c ? FIELD[c] : '나중에 정하기')}</i><i class="sn">${esc(CAMP_SHORT[c])}</i></b><small>${esc((Sprites.CLASSES[c] || {}).job)}</small></span></button>`).join('')}</div>`}
       <section class="win c-me"><div class="c-name"><b>${esc(ME.me.이름)}</b><span id="cJob"></span></div>
         ${isNew ? '' : `<div class="box info c-lock">${ic('lock', '#1d3577', 'sm')} ${tail}<br><button class="pxbtn plain sm" type="button" data-act="restart">처음부터 다시 하기 ↺</button></div>`}
@@ -1066,12 +1066,7 @@
     const narrowNow = () => innerWidth < 640 && innerHeight > innerWidth;
     // 휴대폰(세로): 장면을 조금 더 세로로 길게, 폭은 화면에 꽉 차게(작은 그림 폭을 화면 폭에 맞춤)
     const narrow = charNarrow = narrowNow(), W = narrow ? Math.max(136, Math.min(176, Math.round((box.clientWidth - 12) / 2.4))) : 192, H = narrow ? Math.round(W * 0.76) : 108;
-    const hint = i => {
-      const el = $('#luHint'); if (!el) return;
-      el.textContent = i >= 0 ? `${CAMP[i] ? FIELD[CAMP[i]] : '나중에 정하기'} · ${(Sprites.CLASSES[CAMP[i]] || {}).job}`
-        : d.fixed ? '계열은 ‘처음부터 다시 하기’ 때 다시 골라요' : d.pick ? '다른 친구를 누르면 바꿀 수 있어요' : '모닥불 둘레의 친구를 눌러 계열을 골라요';
-    };
-    const camp = World.Camp(cv, { W, H, slots: CAMP.map((c, i) => ({ cls: c, look: CAMP_LOOK[i] })), sel: d.pick ? CAMP.indexOf(d.c) : -1, onPick: i => pick(CAMP[i]), onHover: hint });
+    const camp = World.Camp(cv, { W, H, slots: CAMP.map((c, i) => ({ cls: c, look: CAMP_LOOK[i] })), sel: d.pick ? CAMP.indexOf(d.c) : -1, onPick: i => pick(CAMP[i]) });
     if (d.pick) camp.setLook(CAMP.indexOf(d.c), d.l);
     // 가로로 긴 휴대폰: 머리줄 아래 남은 높이에 장면이 다 들어가게
     const fit = () => camp.fit(Math.min(box.clientWidth - 12, 1100), innerHeight < 500 ? Math.max(150, innerHeight - (box.getBoundingClientRect().top + scrollY) - 20) : Math.min(innerHeight * (narrow ? 0.5 : 0.62), 640));
@@ -1091,7 +1086,6 @@
       const rc = $('#cRadar'); if (rc) World.radar(rc, fieldProfile(d.c), myProfile());
       Pixel.hydrate($('#cInfo'));
       const go = $('#cGo'); go.disabled = !d.pick; go.textContent = d.fixed ? '모습 저장하기' : !d.pick ? '먼저 계열을 골라요' : d.isNew ? '이 계열로 모험 시작 ▶' : d.c ? '이 계열로 정하기' : '이대로 저장하기';
-      hint(-1);
     };
     // 고르기: 앞에 나온 친구가 내 캐릭터. 모습을 아직 안 바꿨으면 그 친구 모습이 그대로 내 모습
     const going = () => { const b = $('#cGo'); return !!(b && b.dataset.going); };   // 모험 시작을 누른 뒤 정문으로 넘어가는 동안엔 못 바꿈
@@ -1112,12 +1106,13 @@
       if (e.target.closest('#cGo') && d.pick) {
         const first = !G.char || !G.char.g, again = !first && !!G.rechoose;   // again: '처음부터 다시 하기'로 계열을 다시 고름
         const go = $('#cGo'); if (go.dataset.going) return; go.dataset.going = '1'; go.disabled = true;
-        G.char = Object.assign({}, G.char || {}, { c: d.c, l: d.l, g: G.char ? G.char.g || 0 : 0 }); G.cdraft = null;   // 다른 표시(안내를 봤는지 등)는 그대로
+        G.char = Object.assign({}, G.char || {}, { c: d.c, l: d.l, g: again ? 0 : G.char ? G.char.g || 0 : 0 }); G.cdraft = null;   // 다른 표시(안내를 봤는지 등)는 그대로
         markDirty(); hud(); sfx('levelup');
         // 처음 시작: 고른 친구가 한 번 더 기뻐하는 걸 잠깐 보고 정문으로(바로 넘어가 너무 빠르다는 선생님 말씀, 2026-12-07)
         if (first || again) camp.select(CAMP.indexOf(d.c), d.l);
-        if (again) { G.rechoose = false; G.floor = floorOf(G.stage); G.at = null; G.move = { from: 0 }; }   // 현관으로 다시 들어와 첫 학기 층까지 계단으로
-        setTimeout(() => { if (!go.isConnected) return; charFit = null; location.hash = first ? '#/gate' : '#/floor/' + (G.floor || floorOf(G.stage)); }, first || again ? 1400 : 0);
+        // 처음부터 다시: 첫 시작과 똑같이 정문 인사 → 중앙 현관 → 계단으로(곧장 층으로 가 너무 빠르다는 선생님 말씀, 2026-12-08)
+        if (again) { G.rechoose = false; G.at = null; }
+        setTimeout(() => { if (!go.isConnected) return; charFit = null; location.hash = first || again ? '#/gate' : '#/floor/' + (G.floor || floorOf(G.stage)); }, first || again ? 1400 : 0);
       }
     };
   }
@@ -1506,6 +1501,7 @@
     const now = jm ? `<div class="jc-now">${ic(jm.ic, '#ffe08a', 'x2')}<span>지금 전직: <b>${esc(jobTitle(jm))}</b>${jf && jf.tot && jf.missing ? `<small>지금 스킬로는 ${esc(jm.n)}에 스킬 ${jf.missing}개가 모자라요. 스킬을 다시 익히거나 다른 학과로 다시 전직할 수 있어요.</small>` : '<small>다른 학과가 끌리면 언제든 다시 전직할 수 있어요.</small>'}</span></div>` : '';
     return `<section class="roof"><div class="roof-stage pxbox" id="roofStage"></div>
       <div class="cut-dlg pxbox roof-dlg" id="roofDlg" role="button" tabindex="0" aria-label="다음 말 보기"><span class="who pxbox" id="roofWho">교장선생님</span><p id="roofSay" aria-live="polite"></p><i class="nx" id="roofNx" hidden>▼</i></div>
+      ${jm ? `<div class="acts roof-go" id="roofGo" hidden><a class="pxbtn" href="#/ending">${ic('clipboard-check', '#1a1230')} 제출서 확인하기 ▶</a></div>` : ''}
       <section class="win jobs-win"><h2>${ic('trophy', '#ffe08a')} 전직할 수 있는 학과 <small class="roof-n">${e.open.length ? `열린 길 ${e.open.length}갈래!` : '아직 열린 길이 없어요'}</small></h2>
         ${now}<p class="note">같은 스킬로 여러 학과에 갈 수 있어요. 하나로 정해진 게 아니에요. 학과를 누르면 두루마리가 펼쳐지고, 열린 학과는 <b>'이 학과로 전직하기'</b>로 전직할 수 있어요.</p>
         ${groups.map(gr => `<div class="jgrp"><span class="tag f-${esc(gr.f)}">${esc(FIELD[gr.f] || gr.f)}${gr.f === my ? ' ★ 내 계열' : ''}</span><div class="jobs">${gr.list.map(x => jobCard(x.m)).join('')}</div></div>`).join('') || '<p>스킬을 더 익히면 열리는 학과가 나타나요.</p>'}
@@ -1523,6 +1519,8 @@
     const cheer = async () => { me.dir = 'front'; me.pose = e.open.length ? 'cheer' : 'idle'; if (e.open.length) { sc.sparkle(80, 66, 30); sfx('levelup'); World.banner(`열린 길 ${e.open.length}갈래!`, '옥상 · 전직의 장소'); } };
     const nm = ME.me.이름, n = e.open.length, my = G.char && G.char.c, myOpen = my && e.fields.some(x => x.f === my);
     const jm = jobOf(), jf = jm && Core.best(M, S, jm, null, 'miss'), jShort = jf && jf.tot && jf.missing;
+    // 전직한 뒤: 제출서 이야기가 나올 때 대화창 바로 밑에 '제출서 확인하기'가 나타남(맨 아래까지 내려가야 해서 멀다는 선생님 말씀, 2026-12-08)
+    const showGo = () => { const g = $('#roofGo'); if (g && g.hidden) { g.hidden = false; g.classList.add('pop'); } };
     let just = null;
     if (jm && G.jcJust === jm.id) {   // 막 전직하고 돌아옴: 망토 단 모습으로 만세
       G.jcJust = null;
@@ -1530,7 +1528,7 @@
       just = [
         ['교장선생님', `축하해요! 이제 ${nm} 학생은 ${jo(jobTitle(jm), '이에요', '예요')}.`, () => { pr.pose = 'wave'; hat.face = 'announce'; }],
         ['길잡이 모자', '오, 망토 잘 어울리는데? 진로는 나중에 바뀌어도 괜찮아. 다른 학과가 끌리면 옥상에서 그 학과 카드를 눌러 언제든 다시 전직하면 돼.', () => { pr.pose = 'idle'; hat.face = 'happy'; me.pose = 'idle'; }],
-        ['교장선생님', `다 됐으면 '제출서 확인하기'를 눌러 담임 선생님께 낼 제출서를 확인해요.`, () => { pr.pose = 'wave'; hat.face = 'idle'; }],
+        ['교장선생님', `다 됐으면 아래 '제출서 확인하기'를 눌러 담임 선생님께 낼 제출서를 확인해요.`, () => { pr.pose = 'wave'; hat.face = 'idle'; showGo(); }],
       ];
     }
     const talk = [
@@ -1539,7 +1537,7 @@
         : `아직 갈 수 있는 학과가 안 보여. 그래도 괜찮아. 위쪽 '전직 안내'에서 가고 싶은 학과를 고르면 필요한 스킬이 다 나와. 그걸 보고 교실에 가서 스킬을 바꿔 보자.`, () => { pr.pose = 'idle'; hat.face = n ? 'announce' : 'think'; }],
       jm ? ['교장선생님', `지금 ${nm} 학생은 ${jo(jobTitle(jm), '이에요', '예요')}.${jShort ? ` 그런데 지금 스킬로는 ${jm.n}에 필요한 스킬이 ${jf.missing}개 모자라요.` : ''} 다른 학과가 끌리면 그 학과 카드를 눌러 다시 전직해도 돼요.`, () => { hat.face = jShort ? 'think' : 'idle'; pr.pose = 'wave'; }]
         : ['교장선생님', `어느 학과로 갈지는 ${nm} 학생이 정해요. 마음에 드는 학과 카드를 누르고 '이 학과로 전직하기'를 눌러 봐요.`, () => { hat.face = 'idle'; pr.pose = 'wave'; }],
-      ['길잡이 모자', `다 봤으면 '제출서 확인하기'를 눌러. 담임 선생님께 낼 제출서를 같이 확인하자.`, () => { pr.pose = 'idle'; hat.face = 'happy'; }],
+      ['길잡이 모자', `다 봤으면 '제출서 확인하기'를 눌러. 담임 선생님께 낼 제출서를 같이 확인하자.`, () => { pr.pose = 'idle'; hat.face = 'happy'; if (jm) showGo(); }],
     ];
     if (just) roofTalk(sc, [me, pr, hat], just);
     else (mv && !RM ? sc.walk(me, 72, 62, 1300, 'side') : Promise.resolve()).then(cheer).then(() => roofTalk(sc, [me, pr, hat], talk));
@@ -1556,7 +1554,8 @@
     const byWho = { '교장선생님': actors[1], '길잡이 모자': actors[2] };
     // 작은 휴대폰(360×640)·휴대폰 가로(844×390)에서는 대화창 아래가(가로는 대화창 전체가) 화면 밖 → 말이 다 나오면 대화창 끝까지 보이게 내림.
     // 카드를 보려고 대화창보다 아래로 내려간 뒤(대화창 위가 화면 위로 나감)에는 건드리지 않는다
-    const peek = () => { const r = box.getBoundingClientRect(); if (r.top >= 0 && r.bottom > innerHeight) scrollBy({ top: Math.min(r.top, r.bottom - innerHeight + 8), behavior: RM ? 'auto' : 'smooth' }); };
+    // 대화창 밑에 '제출서 확인하기'가 나타났으면 그 단추 끝까지
+    const peek = () => { const r = box.getBoundingClientRect(), g = $('#roofGo'), b = g && !g.hidden ? g.getBoundingClientRect().bottom : r.bottom; if (r.top >= 0 && b > innerHeight) scrollBy({ top: Math.min(r.top, b - innerHeight + 8), behavior: RM ? 'auto' : 'smooth' }); };
     for (const [w, t, act] of lines) {
       if (!alive()) return;
       if (act) act();

@@ -22,7 +22,6 @@ body.cine #tabs{display:none}
 #luCv{display:block;touch-action:manipulation}
 .lu-t{position:absolute;top:12px;left:50%;transform:translateX(-50%);margin:0;padding:4px 14px;font-weight:400;font-size:20px;color:var(--gold-l);background:#1a1230b3;white-space:nowrap;pointer-events:none;display:flex;align-items:center;gap:6px}
 .lu-t small{font-size:14px;color:var(--muted)}
-.lu-hint{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);margin:0;padding:4px 12px;font-size:14px;color:var(--paper);background:#1a1230b3;white-space:nowrap;pointer-events:none}
 .lu-pick{grid-area:pick;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin:0 4px 6px}
 .lu-pick .cbtn{min-height:56px;padding:6px 8px;gap:8px}
 .lu-pick .cbtn::after{display:none}
@@ -77,7 +76,6 @@ body.cine #tabs{display:none}
   .lu{margin:8px 0 6px;padding:4px}
   .lu-t{top:8px;font-size:16px;padding:3px 10px}
   .lu-t small{display:none}
-  .lu-hint{bottom:8px;font-size:12px;padding:3px 8px}
   .lu-pick{gap:6px;margin:0 0 4px}
   .lu-pick .cbtn{flex-direction:column;justify-content:center;gap:2px;padding:4px 2px;text-align:center;min-height:62px}
   .lu-pick .cbtn span{align-items:center}
@@ -369,10 +367,12 @@ button.chip{min-width:44px;justify-content:center}
 
 /* 옥상 대화(교장선생님·길잡이 모자) */
 .roof-dlg{margin:14px 0 26px;min-height:112px}
+.roof-go{display:flex;justify-content:center;margin:-12px 8px 24px}.roof-go[hidden]{display:none}
+.roof-go.pop{animation:popt .5s steps(4)}
 .roof-dlg .nx{position:absolute;right:14px;bottom:8px;font-style:normal;color:var(--gold-l);animation:bob .8s steps(2) infinite}
 .roof-dlg:focus-visible{outline:3px dashed #fff;outline-offset:4px}
 .jobs-win h2 .roof-n{color:var(--gold-l)}
-@media (prefers-reduced-motion:reduce){.roof-dlg .nx{animation:none}}
+@media (prefers-reduced-motion:reduce){.roof-dlg .nx,.roof-go.pop{animation:none}}
 /* 옥상 제출: 제출서(종이) + '제출 완료' 도장 + 접힌 '열린 다른 길' */
 .subpaper{position:relative;width:min(100% - 16px,780px);margin:0 8px 22px;padding:22px 22px 18px;color:var(--ink);background:var(--paperTex,#f3e2b8) 0 0/64px 64px;image-rendering:pixelated;
   box-shadow:0 0 0 3px #b88a50,0 0 0 6px var(--ink),0 10px 0 6px #0003}
@@ -382,21 +382,24 @@ button.chip{min-width:44px;justify-content:center}
 .sp-me{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:0 0 12px;box-shadow:0 0 0 2px #7a4f36}
 .sp-me>div{display:flex;flex-direction:column;padding:6px 10px;box-shadow:0 0 0 1px #b88a50}
 .sp-me .sp-job{grid-column:1/-1;flex-direction:row;align-items:center;gap:10px;background:#fff3c4aa}
-.sp-me dt{font-size:12px;color:#7a4f36}.sp-me dd{margin:0;font-size:16px}
+.sp-me dt{font-size:13px;color:#7a4f36}.sp-me dd{margin:0;font-size:16px}
 .sp-me .sp-job dd b{color:#8a4b00;font-weight:400;font-size:18px}.sp-me .sp-job dd small{font-size:13px;color:#6b5a3a}
 .sp-t{width:100%;border-collapse:collapse;font-size:15px}
 .sp-t th,.sp-t td{border:2px solid #b88a50;padding:6px 8px;text-align:left;vertical-align:middle}
-.sp-t thead th{background:#e8d2a0;font-weight:400;font-size:13px;color:#5c2a0c}
+.sp-t thead th{background:#e8d2a0;font-weight:400;font-size:15px;color:#5c2a0c}
 .sp-t tbody th{font-weight:400;white-space:nowrap;width:1%;color:#5c2a0c}
-.sp-t td.n,.sp-t th.n{text-align:right;white-space:nowrap;width:1%}.sp-t td.n small{color:#7a4f36}
+.sp-t td.n,.sp-t th.n{text-align:right;white-space:nowrap;width:1%}.sp-t td.n{font-size:20px;color:#3a2410}.sp-t td.n small{font-size:15px;color:#5c2a0c}
 .sp-t tr.emp td{background:#ffe1d6aa}
 .sp-c{display:inline-block;margin:2px 6px 2px 0;padding:1px 6px;background:#fffbea;box-shadow:0 0 0 1px #b88a50}
 .sp-n{display:inline-block;margin:2px 6px 2px 0;color:#7a6a4a;font-size:13px}
 .sp-e{display:inline-block;margin:2px 0;padding:1px 6px;background:var(--warn);color:#fff;font-size:13px}
-.sp-j{margin:8px 0 0;font-size:14px}
-.sp-chk{display:flex;flex-wrap:wrap;gap:6px 16px;list-style:none;margin:12px 0 0;padding:0;font-size:14px}
+/* 학점은 중요한 정보 → 크게(2026-12-08 선생님). 도트 글자 맞춤(Pixel.crisp)이 크기를 화면 배율의 격자로 반올림하므로
+   20px(휴대폰 20 · 태블릿 18 · PC 20), 15px(15~16)처럼 반올림 뒤에도 본문보다 커지는 값을 씀 */
+.sp-j{margin:8px 0 0;font-size:16px}
+.sp-chk{display:flex;flex-wrap:wrap;gap:8px 10px;list-style:none;margin:14px 0 0;padding:0;font-size:16px;color:#3a2410}
+.sp-chk li{padding:6px 12px;background:#fffbea;box-shadow:0 0 0 2px #b88a50}.sp-chk li b{font-weight:400;font-size:20px;color:#5c2a0c}.sp-chk li.bad{background:#ffe1d6}.sp-chk li.bad b{color:#b4231c}
 .sp-chk li::before{content:'· ';color:#7a4f36}.sp-chk li.ok::before{content:'✔ ';color:var(--ok)}.sp-chk li.bad{color:#b4231c}.sp-chk li.bad::before{content:'! ';color:#b4231c}
-.sp-chk small{color:#7a6a4a}
+.sp-chk small{font-size:15px;color:#6b5a3a}
 .sp-sign{margin:16px 0 0;padding-top:10px;border-top:2px dashed #b88a50;font-size:15px}
 .sp-sign p{margin:0 0 8px}
 .sp-who{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px 14px;min-height:58px;color:#7a4f36}
@@ -423,6 +426,7 @@ button.chip{min-width:44px;justify-content:center}
   .subpaper{padding:18px 12px 14px}.subpaper h2{font-size:19px}
   .sp-me{grid-template-columns:repeat(2,minmax(0,1fr))}.sp-me>div:nth-child(3){grid-column:1/-1}
   .sp-t{font-size:14px}.sp-t th,.sp-t td{padding:5px 5px}
+  .sp-chk{gap:6px}.sp-chk li{padding:5px 9px}
   .stamp b{font-size:21px}
 }
 @media (prefers-reduced-motion:reduce){.stamp.go,.subpaper.thud{animation:none}}
