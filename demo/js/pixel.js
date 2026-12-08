@@ -2,7 +2,8 @@
  * 모두 코드로 그린다(그림 파일 없음). 시안 docs/시안/로그인_모자_시안.html 에서 옮김. */
 (function () {
   'use strict';
-  const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // 기기의 '움직임 줄이기' 설정과 상관없이 모든 움직임·효과를 똑같이 보여 준다(선생님, 2026-12-08: 줄이지 않게 고정)
+  const RM = false;
   const RGB = new Map();
   const rgb = h => { if (!RGB.has(h)) { const n = parseInt(h.slice(1), 16); RGB.set(h, [(n >> 16) & 255, (n >> 8) & 255, n & 255]); } return RGB.get(h); };
   const hash = n => { n = (n ^ 61) ^ (n >>> 16); n = (n + (n << 3)) | 0; n ^= n >>> 4; n = Math.imul(n, 0x27d4eb2d); return (n ^ (n >>> 15)) >>> 0; };

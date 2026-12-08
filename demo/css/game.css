@@ -348,11 +348,6 @@ button.chip{min-width:44px;justify-content:center}
 @keyframes jcFlash{0%{opacity:0}12%{opacity:.85}100%{opacity:0}}
 @media (max-width:560px){.fx-job .jc-txt b{font-size:32px}.fx-job .jc-txt span{font-size:17px}}
 
-@media (prefers-reduced-motion:reduce){
-  .fp-room.on,.fp-room.on.hint,.fp-room.r-stairs,.roof-title b,.cbtn[aria-pressed="true"]::after,.fx-skill .rays{animation:none}
-  .job.fly,.fx-skill,.fx-banner{animation-duration:.01s}
-  .fx-job,.fx-job.on .jc-txt,.fx-job.out{animation-duration:.01s}.fx-job.on .jc-rays,.fx-job.hint .jc-skip,.pxbtn.jc-go{animation:none}
-}
 /* 높이가 낮은 가로 화면(휴대폰 가로): 머리줄을 한 줄로 */
 @media (max-height:500px) and (orientation:landscape){
   .tb-brand b,.hud-t small,.tb-save{display:none}
@@ -372,7 +367,6 @@ button.chip{min-width:44px;justify-content:center}
 .roof-dlg .nx{position:absolute;right:14px;bottom:8px;font-style:normal;color:var(--gold-l);animation:bob .8s steps(2) infinite}
 .roof-dlg:focus-visible{outline:3px dashed #fff;outline-offset:4px}
 .jobs-win h2 .roof-n{color:var(--gold-l)}
-@media (prefers-reduced-motion:reduce){.roof-dlg .nx,.roof-go.pop{animation:none}}
 /* 옥상 제출: 제출서(종이) + '제출 완료' 도장 + 접힌 '열린 다른 길' */
 .subpaper{position:relative;width:min(100% - 16px,780px);margin:0 8px 22px;padding:22px 22px 18px;color:var(--ink);background:var(--paperTex,#f3e2b8) 0 0/64px 64px;image-rendering:pixelated;
   box-shadow:0 0 0 3px #b88a50,0 0 0 6px var(--ink),0 10px 0 6px #0003}
@@ -429,4 +423,3 @@ button.chip{min-width:44px;justify-content:center}
   .sp-chk{gap:6px}.sp-chk li{padding:5px 9px}
   .stamp b{font-size:21px}
 }
-@media (prefers-reduced-motion:reduce){.stamp.go,.subpaper.thud{animation:none}}

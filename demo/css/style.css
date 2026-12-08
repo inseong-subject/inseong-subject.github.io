@@ -228,7 +228,6 @@ canvas#scene{display:block;image-rendering:pixelated;image-rendering:crisp-edges
   .rn .tg{font-size:11px;top:-14px}
   .radial.pre .rn.c{left:var(--fxn);top:var(--fyn)}
 }
-@media (prefers-reduced-motion:reduce){.rn,.radial line{transition:none}}
 .badge{font-size:13px;padding:2px 8px;background:var(--ink);color:var(--text)}
 .badge.ok{background:var(--ok);color:#fff}.badge.warn{background:var(--warn);color:#fff}.badge.gold{background:var(--gold);color:var(--ink)}.badge.lock{background:var(--lock);color:#fff}
 .box{padding:10px 12px;margin:10px 0;font-size:15px;line-height:1.6}
@@ -455,7 +454,6 @@ button.chip{cursor:pointer;min-height:44px}
   .choices{gap:10px;margin-top:8px}
   .topbar{position:static}
 }
-@media (prefers-reduced-motion:reduce){.more,.banner .big,.pop{animation:none}}
 
 /* 인쇄: 인쇄할 표만(도트 꾸밈 없이 흑백) */
 #printArea{display:none}
