@@ -452,7 +452,7 @@
       if (!s.blocks.length) body += `<section class="win"><p class="note" style="margin:0">이 학기는 고를 과목이 없어요. 지정 과목만 들어요.</p></section>`;
       s.blocks.forEach(b => {
         const on = Core.picksOfBlock(S, b);
-        body += `<section class="win"><div class="blk-h"><span class="nm">블록 ${esc(b.id)}</span><span class="rule">${b.items.length}과목 중 <b>${b.pick}</b>과목 고르기 · 과목당 ${b.cr}학점</span><span class="spacer"></span>
+        body += `<section class="win"><div class="blk-h"><span class="nm">블록 ${esc(b.id)}</span><span class="rule">${b.items.length}과목 중 <b>${b.pick}</b>과목 고르기</span><span class="spacer"></span>
           <span class="slots" aria-label="${on.length}/${b.pick}칸">${Array.from({ length: b.pick }, (_, j) => `<i class="${j < on.length ? 'f' : ''}"></i>`).join('')}</span></div>
           <div class="skills">${b.items.map(x => skillSlot(k, b, x, goalSet.has(x), fset)).join('')}</div></section>`;
       });
@@ -1417,7 +1417,7 @@
     const tier = /진로/.test(x.t) ? '★★' : /융합/.test(x.t) ? '◆' : '★';
     return `<button type="button" class="sk ${cls} ax-${AXES.indexOf(axisOf(x.g))}" data-course="${esc(c)}" data-sem="${k}" aria-pressed="${on}">
       <span class="fr">${ic(x.ic || 'book', on ? '#1a1230' : '#fdf8ea', 'x2')}${cls === 'lock' ? `<i class="lk">${ic('lock', '#fdf8ea', 'sm')}</i>` : ''}${on ? '<i class="ck">✔</i>' : ''}</span>
-      <span class="nm">${esc(c)}</span><small>${why || `${esc(x.g)} · ${tier} ${esc(x.t)}`}</small>
+      <span class="nm">${esc(c)}</span><small>${why || `${esc(x.g)} · ${tier} ${esc(x.t)}`}</small><span class="skcr">${Core.creditOf(M, k, c)}학점</span>
       ${goal ? '<i class="tg goal">목표</i>' : fset.has(c) ? '<i class="tg fld">계열</i>' : ''}</button>`;
   }
   // ret: 스킬 설명에서 돌아올 때 { y: 보던 스크롤 자리, c: 방금 본 스킬 } → 목록 맨 위로 튀지 않고 그 자리 그대로
@@ -1430,7 +1430,7 @@
     const w = semWait(k);
     sheet(`<h2>${ic('sword', '#24407a', 'x2')} ${esc(roomLabel || '')} <small>${esc(s.name)} 블록 ${esc(b.id)}</small></h2>
       ${w ? `<div class="box warn">${ic('lock', '#5c2a0c')} 아직 잠긴 교실이에요. ${waitMsg(w)} 스킬 설명은 지금도 볼 수 있어요.</div>` : ''}
-      <p class="rule">${b.items.length}개 스킬 중 <b>${b.pick}개</b> 익히기 · 스킬마다 ${b.cr}학점 <span class="slots dk" aria-label="${on.length}/${b.pick}칸">${Array.from({ length: b.pick }, (_, j) => `<i class="${j < on.length ? 'f' : ''}"></i>`).join('')}</span></p>
+      <p class="rule">${b.items.length}개 스킬 중 <b>${b.pick}개</b> 익히기 <span class="slots dk" aria-label="${on.length}/${b.pick}칸">${Array.from({ length: b.pick }, (_, j) => `<i class="${j < on.length ? 'f' : ''}"></i>`).join('')}</span></p>
       ${creditBar(Core.credits(M, S), ret && ret.prev)}
       <div class="skills">${b.items.map(c => skillSlot(k, b, c, goalSet.has(c), fset)).join('')}</div>
       <p class="note">스킬을 누르면 설명 두루마리가 펼쳐져요. ★ 일반 · ★★ 진로 · ◆ 융합 선택${fset.size ? ' · ‘계열’ = 내 계열 학과들이 권하는 스킬' : ''}${tgt ? ' · ‘목표’ = 목표 학과에 필요한 스킬' : ''}</p>`, () => { G.back = null; }, 'wide');
