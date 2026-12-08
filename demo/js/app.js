@@ -45,14 +45,15 @@
   const ABORT = Symbol('abort');
   let GEN = 0, waiter = null, formWaiter = null, choiceWaiter = null, skip = false, typeTO = 0;
   const setMode = m => scene.setMode(m);
-  const wait = (ms, g) => new Promise((res, rej) => setTimeout(() => g === GEN ? res() : rej(ABORT), RM ? Math.min(ms, 400) : ms));
+  // 말 사이 틈·한 글자씩 나오기는 움직임 줄이기여도 그대로(너무 빠르다는 선생님 말씀, 2026-12-08). 누르면 바로 다 보임
+  const wait = (ms, g) => new Promise((res, rej) => setTimeout(() => g === GEN ? res() : rej(ABORT), ms));
   function type(text, g) {
     return new Promise((res, rej) => {
       clearTimeout(typeTO); const cs = [...text]; let i = 0;
       sayEl.textContent = ''; moreEl.hidden = true; scene.typing = true; skip = false;
       const step = () => {
         if (g !== GEN) { scene.typing = false; rej(ABORT); return; }
-        if (skip || RM) { sayEl.textContent = text; i = cs.length; } else sayEl.textContent += cs[i++];
+        if (skip) { sayEl.textContent = text; i = cs.length; } else sayEl.textContent += cs[i++];
         if (i >= cs.length) { scene.typing = false; res(); return; }
         typeTO = setTimeout(step, /[,.!?…]/.test(cs[i - 1]) ? 150 : 32);
       };
@@ -1155,12 +1156,12 @@
     const me = sc.add({ kind: 'student', me: meSprite(), x: -18, y: 70, dir: 'side' });
     const pr = sc.add({ kind: 'principal', x: 92, y: 68, pose: 'idle' });
     const sayEl2 = $('#cutSay'), who = $('#cutWho'), ch = $('#cutCh');
-    // 읽고 보는 틈: 움직임 줄이기 설정이어도 줄이지 않는다(글을 읽을 시간은 필요하니까)
+    // 읽고 보는 틈·걷기·글자 나오기: 움직임 줄이기 설정이어도 줄이지 않는다(줄이면 순간이동처럼 보임, 2026-12-08)
     const pause = ms => new Promise(r => setTimeout(r, ms));
     const say = (w, t) => new Promise(res => {
       who.textContent = w; sayEl2.textContent = ''; let i = 0; const ln = [...t];
       const done = () => { clearInterval(iv); sayEl2.textContent = t; $('.cut-dlg').onclick = null; res(); };
-      const iv = setInterval(() => { if (!alive()) { clearInterval(iv); return; } sayEl2.textContent += ln[i++] || ''; if (i >= ln.length) done(); }, RM ? 1 : 50);
+      const iv = setInterval(() => { if (!alive()) { clearInterval(iv); return; } sayEl2.textContent += ln[i++] || ''; if (i >= ln.length) done(); }, 50);
       $('.cut-dlg').onclick = done;
     });
     const ask = opts => new Promise(res => { ch.innerHTML = opts.map((o, i) => `<button type="button" class="pxbtn ${i ? 'alt' : ''}" data-i="${i}">${esc(o)}</button>`).join(''); ch.onclick = e => { const b = e.target.closest('[data-i]'); if (b) { e.stopPropagation(); ch.innerHTML = ''; res(+b.dataset.i); } }; const f = ch.querySelector('button'); if (f) f.focus({ preventScroll: true }); });
@@ -1335,7 +1336,7 @@
     const at = G.at && plan.querySelector(`[data-room="${CSS.escape(G.at)}"]`);
     if (at) G.walker.placeAt(at); else G.walker.home();
     const mv = G.move, hint = G.hint; G.move = null; G.hint = null;
-    if (mv && !RM) {
+    if (mv) {   // 움직임 줄이기여도 걸어 들어오고 계단으로 오른다(순간이동처럼 보인다는 선생님 말씀, 2026-12-08)
       const from = mv.from;
       if (from === 0) { FB.place(1, 30); pan(1, 0); FB.focus(0); G.walking = true; await FB.enterFrom(30, 1.5); if (n > 1) { pan(n, 800 * (n - 1) + 300); await FB.climb(1, n, 800); } G.walking = false; }
       else { FB.place(from === 6 ? 5 : from); pan(from, 0); FB.focus(0); G.walking = true; pan(n, 520 * Math.abs(n - from)); await FB.climb(from === 6 ? 5 : from, n); G.walking = false; }
@@ -1513,7 +1514,7 @@
     const st = $('#roofStage'), sc = World.Scene(st, World.roofBG);
     sc.fit(Math.min($('.roof').clientWidth - 16, 960), Math.max(200, innerHeight * 0.45));
     const e = Core.ending(M, S), mv = G.move; G.move = null;
-    const me = sc.add({ kind: 'student', me: meSprite(), x: mv && !RM ? 8 : 72, y: 62, dir: 'side' });
+    const me = sc.add({ kind: 'student', me: meSprite(), x: mv ? 8 : 72, y: 62, dir: 'side' });
     const pr = sc.add({ kind: 'principal', x: 26, y: 60, pose: 'idle' });
     const hat = sc.add({ kind: 'hat', mini: true, x: 42, y: 45, face: 'idle' });   // 작은 모자가 교장선생님 어깨 옆에 둥둥
     const cheer = async () => { me.dir = 'front'; me.pose = e.open.length ? 'cheer' : 'idle'; if (e.open.length) { sc.sparkle(80, 66, 30); sfx('levelup'); World.banner(`열린 길 ${e.open.length}갈래!`, '옥상 · 전직의 장소'); } };
@@ -1540,7 +1541,7 @@
       ['길잡이 모자', `다 봤으면 '제출서 확인하기'를 눌러. 담임 선생님께 낼 제출서를 같이 확인하자.`, () => { pr.pose = 'idle'; hat.face = 'happy'; if (jm) showGo(); }],
     ];
     if (just) roofTalk(sc, [me, pr, hat], just);
-    else (mv && !RM ? sc.walk(me, 72, 62, 1300, 'side') : Promise.resolve()).then(cheer).then(() => roofTalk(sc, [me, pr, hat], talk));
+    else (mv ? sc.walk(me, 72, 62, 1300, 'side') : Promise.resolve()).then(cheer).then(() => roofTalk(sc, [me, pr, hat], talk));
     // 학과 카드가 캐릭터에서 날아 나옴
     const r0 = st.getBoundingClientRect(), ox = r0.left + r0.width / 2, oy = r0.top + r0.height * 0.7;
     document.querySelectorAll('.roof .job').forEach((j, i) => { const r = j.getBoundingClientRect(); j.style.setProperty('--fx', Math.round(ox - r.left - r.width / 2) + 'px'); j.style.setProperty('--fy', Math.round(oy - r.top - r.height / 2) + 'px'); j.style.animationDelay = (RM ? 0 : 300 + i * 70) + 'ms'; j.classList.add('fly'); });
@@ -1565,7 +1566,7 @@
         const ln = [...t]; let i = 0, done = false, to = 0;
         const next = () => { clearTimeout(to); box.onclick = box.onkeydown = null; res(); };
         const fin = () => { if (done) return; done = true; clearInterval(iv); say.textContent = t; nx.hidden = false; peek(); box.onclick = next; box.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); next(); } }; to = setTimeout(next, 2600 + ln.length * 30); };
-        const iv = setInterval(() => { if (!alive()) { clearInterval(iv); clearTimeout(to); return; } say.textContent += ln[i++] || ''; if (i >= ln.length) fin(); }, RM ? 1 : 32);
+        const iv = setInterval(() => { if (!alive()) { clearInterval(iv); clearTimeout(to); return; } say.textContent += ln[i++] || ''; if (i >= ln.length) fin(); }, 32);
         box.onclick = fin; box.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); fin(); } };
       });
     }

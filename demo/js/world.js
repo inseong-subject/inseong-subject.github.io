@@ -1,6 +1,7 @@
 /* 학교 세계(코드로 그린 도트): 본관 단면(5층+옥상, 층마다 겉벽/안쪽), 정문 장면(교장선생님), 옥상 장면,
  * 층 배치도(2026 교육과정운영계획서 부록 '교실 및 특별실 배치도'), 두루마리, 효과, 소리.
- * 그림 파일 없이 캔버스에 칸을 찍어 그린다. 움직임 줄이기 설정이면 효과를 줄인다. */
+ * 그림 파일 없이 캔버스에 칸을 찍어 그린다. 움직임 줄이기 설정이면 효과(반짝이·흔들림·번쩍임)를 줄인다.
+ * 걷기·계단 오르기·쉬는 틈은 줄이지 않는다: 줄이면 순간이동처럼 보여 어디로 가는지 모른다(선생님, 2026-12-08). */
 (function () {
   'use strict';
   const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -14,7 +15,7 @@
     const rect = (x0, y0, x1, y1, col) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) put(x, y, col); };
     return { put, rect, c, done: () => { g.putImageData(img, 0, 0); return c; } };
   }
-  const sleep = ms => new Promise(r => setTimeout(r, RM ? Math.min(ms, 60) : ms));
+  const sleep = ms => new Promise(r => setTimeout(r, ms));   // 장면 사이 쉬는 틈: 움직임 줄이기여도 그대로
   // 캔버스를 기기 화소 정수배로 키우기
   function fitInt(cv, maxW, maxH) {
     const lw = cv.__lw || cv.width, lh = cv.__lh || cv.height;   // 매끄럽게 다듬은 캔버스(HiView)는 원래 크기로 계산
@@ -175,7 +176,7 @@
     function tween(x1, y1, ms, dir) {
       return new Promise(res => {
         const x0 = st.x, y0 = st.y, t0 = performance.now(); st.dir = dir || st.dir; st.walking = true;
-        const step = now => { const k = RM ? 1 : Math.min(1, (now - t0) / ms); st.x = Math.round(x0 + (x1 - x0) * k); st.y = Math.round(y0 + (y1 - y0) * k); if (k < 1 && cv.isConnected) requestAnimationFrame(step); else { st.walking = false; kick(); res(); } };
+        const step = now => { const k = ms > 0 ? Math.min(1, (now - t0) / ms) : 1; st.x = Math.round(x0 + (x1 - x0) * k); st.y = Math.round(y0 + (y1 - y0) * k); if (k < 1 && cv.isConnected) requestAnimationFrame(step); else { st.walking = false; kick(); res(); } };
         requestAnimationFrame(step); kick();
       });
     }
@@ -189,7 +190,7 @@
       // n층 → m층 계단으로 걸어 오르내리기(가운데 계단 탑)
       // per: 한 층 오르는 데 걸리는 시간(정문에서 처음 들어올 때는 느긋하게 800)
       async climb(n, m, per = 520) {
-        if (!RM) { await tween(76, st.y, per > 520 ? 300 : 200, 'back'); }
+        await tween(76, st.y, per > 520 ? 300 : 200, 'back');
         const dir = m > n ? 'back' : 'front';
         for (let k = n; k !== m; k += m > n ? 1 : -1) { const nx = k + (m > n ? 1 : -1); await tween(76, floorY(nx), per, dir); if (SFX.on) sfx('step'); }
         st.dir = 'front'; kick();
@@ -414,7 +415,7 @@
     function walk(a, x1, y1, ms, dir) {
       return new Promise(res => {
         const x0 = a.x, y0 = a.y, t0 = performance.now(); a.walking = true; if (dir) a.dir = dir; a.flip = dir === 'side' && x1 < x0;
-        const step = now => { const k = RM ? 1 : Math.min(1, (now - t0) / ms); a.x = x0 + (x1 - x0) * k; a.y = y0 + (y1 - y0) * k; if (k < 1 && cv.isConnected) requestAnimationFrame(step); else { a.walking = false; res(); } };
+        const step = now => { const k = ms > 0 ? Math.min(1, (now - t0) / ms) : 1; a.x = x0 + (x1 - x0) * k; a.y = y0 + (y1 - y0) * k; if (k < 1 && cv.isConnected) requestAnimationFrame(step); else { a.walking = false; res(); } };
         requestAnimationFrame(step);
       });
     }
@@ -533,7 +534,7 @@
     let sel = -1, parts = [], fireHi = null, fireAt = -1;
     const fc = document.createElement('canvas'); fc.width = 16; fc.height = 16; const fg = fc.getContext('2d', { willReadFrequently: true });
     function move(a, x1, y1, dir, then) {
-      const ms = RM ? 0 : 2500 * Math.hypot(x1 - a.x, y1 - a.y) / Math.max(1, FULL);   // 앞까지 2.5초(빠르다는 말씀에 1.8초에서 늦춤)
+      const ms = 2500 * Math.hypot(x1 - a.x, y1 - a.y) / Math.max(1, FULL);   // 앞까지 2.5초(빠르다는 말씀에 1.8초에서 늦춤)
       a.mv = { x0: a.x, y0: a.y, x1, y1, t0: performance.now(), ms, then }; a.dir = dir; a.pose = 'idle';
     }
     function arrive(a, look) {
@@ -752,7 +753,7 @@
   // 층 이름 띠(예: '3층 · 2학년 스킬 수련장')
   function banner(text, sub) {
     const el = document.createElement('div'); el.className = 'fx-banner'; el.innerHTML = `<b>${esc(text)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}`;
-    document.body.appendChild(el); setTimeout(() => el.classList.add('out'), RM ? 900 : 1500); setTimeout(() => el.remove(), RM ? 1100 : 2000);
+    document.body.appendChild(el); setTimeout(() => el.classList.add('out'), 1500); setTimeout(() => el.remove(), 2000);
   }
 
   /* ═════════ 전직 의식(옥상, 2026-12-05 선생님 요청 '전직하니까 빠바밤'): 마법진 → 빛기둥 → 한 번 번쩍 → 새 모습 + 팡파르 + '전직 완료!' ═════════
