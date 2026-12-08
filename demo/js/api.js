@@ -33,7 +33,7 @@
   const Demo = (() => {
     let seed = null;
     const getSeed = async () => seed || (seed = await (await fetch('data/seed.json', { cache: 'no-cache' })).json());
-    const settings = () => Object.assign({ 학년도: 2026, 회차: '1차 선택', 시작: '', 마감: '', 고정학기: '', 교과기준: 174, 기초상한: 81, 창체: 18 }, LS.get('iq-demo-settings', {}));
+    const settings = () => Object.assign({ 학년도: 2026, 회차: '1차 선택', 고정학기: '', 교과기준: 174, 기초상한: 81, 창체: 18 }, LS.get('iq-demo-settings', {}));
     const pad = n => String(n).padStart(2, '0');
     // 가짜 명렬: 1학년 1·2반 12명씩 + 2학년 1반 6명(변경 회차 체험). 이름은 모두 '체험학생'
     function roster() {
@@ -81,7 +81,7 @@
         return { ok: true, token: 'demo', me: { 학번: r.학번, 이름: r.이름, 학년: r.학년, 반: r.반, 번호: r.번호, 입학년도: change ? 2026 : r.입학년도 },
           progress: null, last: null,
           prev: change ? { 회차: '1차 선택', sems: { '2-1': taken['2-1'].slice(4), '2-2': ['물질과 에너지', '세포와 물질대사', '기하', '역학과 에너지', '데이터 과학', '인간과 심리', '논술'], '3-1': ['화학 반응의 세계', '생물의 유전', '미적분Ⅱ', '전자기와 양자', '경제', '심화 영어'] } } : null,
-          taken, round, openFrom: change ? '2-2' : '2-1', open: true, settings: st };
+          taken, round, openFrom: change ? '2-2' : '2-1', settings: st };
       }
       if (a === 'save' || a === 'submit') {
         const id = tokens.student; if (!id) throw new ApiError('다시 들어와 주세요', 'token');

@@ -458,11 +458,10 @@
     view().innerHTML = '<section class="win"><p>불러오는 중…</p></section>';
     let a; try { a = await adminGet(); } catch (e) { return fail(e); }
     const s = a.settings || {}, rounds = a.rounds || [];
-    const dt = v => v ? String(v).slice(0, 16) : '';
     view().innerHTML = `<section class="win"><h2>${ic('settings', '#ffe08a')} 회차</h2>
-      <p class="note">학생이 들어오면 자기 입학년도의 <b>가장 아래 회차</b>를 써요. '시작 학기'가 2학년 1학기가 아니면 변경 회차예요: 그 앞 학기는 이수내역(없으면 마지막 제출본)으로 잠기고 그 학기부터 다시 골라요. 열림·마감 밖에서는 둘러보기만 돼요(비우면 늘 열림).</p>
-      <div class="scroll"><table class="stable" id="rt"><thead><tr><th>회차 이름</th><th>입학년도</th><th>시작 학기</th><th>열림</th><th>마감</th><th></th></tr></thead><tbody>
-      ${rounds.map(r => roundRow(r, dt)).join('')}</tbody></table></div>
+      <p class="note">학생이 들어오면 자기 입학년도의 <b>가장 아래 회차</b>를 써요. '시작 학기'가 2학년 1학기가 아니면 변경 회차예요: 그 앞 학기는 이수내역(없으면 마지막 제출본)으로 잠기고 그 학기부터 다시 골라요. 고르는 기간은 따로 없고 늘 열려 있어요(2026-12-08).</p>
+      <div class="scroll"><table class="stable" id="rt"><thead><tr><th>회차 이름</th><th>입학년도</th><th>시작 학기</th><th></th></tr></thead><tbody>
+      ${rounds.map(roundRow).join('')}</tbody></table></div>
       <div class="row" style="margin-top:10px"><button class="pxbtn sm plain" type="button" id="addR">회차 더하기</button></div></section>
       <section class="win"><h2>${ic('settings', '#ffe08a')} 기준</h2><div class="kv">
         <label for="s1">학년도</label><input class="txt" id="s1" value="${esc(s.학년도 || '')}" style="width:7em">
@@ -471,17 +470,17 @@
         <label for="s4">창체 학점</label><input class="txt" id="s4" value="${esc(s.창체 || 18)}" style="width:7em">
         <label for="s5">최소 개설 인원</label><input class="txt" id="s5" value="${esc(s.최소인원 || '')}" style="width:7em"></div>
       <div class="row" style="margin-top:14px"><button class="pxbtn" type="button" id="saveS">저장</button></div></section>`;
-    $('#addR').onclick = () => { $('#rt tbody').insertAdjacentHTML('beforeend', roundRow({ 이름: '', 입학년도: s.학년도 || '', 시작학기: '2-1' }, dt)); };
+    $('#addR').onclick = () => { $('#rt tbody').insertAdjacentHTML('beforeend', roundRow({ 이름: '', 입학년도: s.학년도 || '', 시작학기: '2-1' })); };
     $('#rt').onclick = e => { const b = e.target.closest('[data-delr]'); if (b) b.closest('tr').remove(); };
     $('#saveS').onclick = async () => {
-      const rs = [...document.querySelectorAll('#rt tbody tr')].map(tr => { const q = s2 => tr.querySelector(s2).value.trim(); return { 이름: q('.r1'), 입학년도: q('.r2'), 시작학기: q('.r3'), 열림: q('.r4'), 마감: q('.r5') }; }).filter(r => r.이름 && r.입학년도);
+      const rs = [...document.querySelectorAll('#rt tbody tr')].map(tr => { const q = s2 => tr.querySelector(s2).value.trim(); return { 이름: q('.r1'), 입학년도: q('.r2'), 시작학기: q('.r3') }; }).filter(r => r.이름 && r.입학년도);
       const ns = { 학년도: $('#s1').value.trim(), 교과기준: $('#s2').value.trim(), 기초상한: $('#s3').value.trim(), 창체: $('#s4').value.trim(), 최소인원: $('#s5').value.trim() };
       try { await API.staff('adminSettings', { settings: ns, rounds: rs }); toast('저장했어요'); API.LS.del('iq-data'); await App.loadBoot(); } catch (e) { toast(e.message, 4000); }
     };
   }
-  const roundRow = (r, dt) => `<tr><td><input class="txt r1" value="${esc(r.이름)}" placeholder="예: 1차 선택" style="width:10em"></td><td><input class="txt r2" value="${esc(r.입학년도)}" style="width:5em"></td>
+  const roundRow = r => `<tr><td><input class="txt r1" value="${esc(r.이름)}" placeholder="예: 1차 선택" style="width:10em"></td><td><input class="txt r2" value="${esc(r.입학년도)}" style="width:5em"></td>
     <td><select class="txt r3">${['2-1', '2-2', '3-1', '3-2'].map(k => `<option value="${k}" ${r.시작학기 === k ? 'selected' : ''}>${Core.semName(k)}</option>`).join('')}</select></td>
-    <td><input class="txt r4" type="datetime-local" value="${esc(dt(r.열림))}"></td><td><input class="txt r5" type="datetime-local" value="${esc(dt(r.마감))}"></td><td><button class="pxbtn sm plain" type="button" data-delr>빼기</button></td></tr>`;
+    <td><button class="pxbtn sm plain" type="button" data-delr>빼기</button></td></tr>`;
 
   /* ───── 교사 코드 ───── */
   async function vStaffCodes() {
