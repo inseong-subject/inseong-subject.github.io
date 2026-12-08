@@ -6,6 +6,11 @@
   'use strict';
   // 기기의 '움직임 줄이기' 설정과 상관없이 모든 움직임·효과를 똑같이 보여 준다(선생님, 2026-12-08: 줄이지 않게 고정)
   const RM = false;
+  // 이동·효과 빠르기: 2026-12-08 그 전 속도의 1.5배(선생님). 걷기·계단·캠프 걸음·층 이동, 스킬·층 띠, 전직 의식, CSS 효과에 씀.
+  // 글자가 한 자씩 나오는 속도와 읽고 보는 틈(정문 인사 뒤 쉬기 등)은 그대로
+  const SPD = 1.5;
+  // CSS 효과(한 번 나오고 끝나는 것: 튀어나옴·펼침·날아옴·도장·띠)도 1.5배 빠르게. 계속 도는 꾸밈(둥실·반짝 테두리)은 그대로
+  document.addEventListener('animationstart', e => { (e.target.getAnimations ? e.target.getAnimations() : []).forEach(a => { if (a.animationName === e.animationName && a.playbackRate === 1 && a.effect && a.effect.getTiming().iterations !== Infinity) a.playbackRate = SPD; }); }, true);
   const hash = n => { n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4); n = Math.imul(n, 0x27d4eb2d); return (n ^ (n >>> 15)) >>> 0; };
   const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
   const rgbOf = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -155,7 +160,7 @@
     function render(now) {
       const tgt = n => st.active === n ? 0.15 : 1;
       let moving = false;
-      for (let n = 1; n <= 5; n++) { const a = st.alpha[n], t = tgt(n); if (Math.abs(a - t) > 0.01) { st.alpha[n] = a + (t - a) * (RM ? 1 : 0.18); moving = true; } else st.alpha[n] = t; }
+      for (let n = 1; n <= 5; n++) { const a = st.alpha[n], t = tgt(n); if (Math.abs(a - t) > 0.01) { st.alpha[n] = a + (t - a) * (RM ? 1 : 0.26); moving = true; } else st.alpha[n] = t; }
       const dt = st.active ? 1 : 0; if (Math.abs(st.dim - dt) > 0.01) { st.dim += (dt - st.dim) * 0.2; moving = true; } else st.dim = dt;
       g.clearRect(0, 0, BW, BH); g.drawImage(SH, 0, 0);
       if (st.active === 6) g.drawImage(RT, 0, 0);
@@ -177,7 +182,7 @@
     function tween(x1, y1, ms, dir) {
       return new Promise(res => {
         const x0 = st.x, y0 = st.y, t0 = performance.now(); st.dir = dir || st.dir; st.walking = true;
-        const step = now => { const k = ms > 0 ? Math.min(1, (now - t0) / ms) : 1; st.x = Math.round(x0 + (x1 - x0) * k); st.y = Math.round(y0 + (y1 - y0) * k); if (k < 1 && cv.isConnected) requestAnimationFrame(step); else { st.walking = false; kick(); res(); } };
+        const step = now => { const k = ms > 0 ? Math.min(1, (now - t0) * SPD / ms) : 1; st.x = Math.round(x0 + (x1 - x0) * k); st.y = Math.round(y0 + (y1 - y0) * k); if (k < 1 && cv.isConnected) requestAnimationFrame(step); else { st.walking = false; kick(); res(); } };
         requestAnimationFrame(step); kick();
       });
     }
@@ -407,7 +412,7 @@
         g.globalAlpha = 1;
         if (a.say) { g.fillStyle = '#fdf8ea'; g.fillRect(a.x + 4, a.y - 9, 9, 7); g.fillStyle = '#1a1230'; g.fillRect(a.x + 6, a.y - 6, 1, 1); g.fillRect(a.x + 8, a.y - 6, 1, 1); g.fillRect(a.x + 10, a.y - 6, 1, 1); g.fillRect(a.x + 6, a.y - 2, 2, 1); }
       });
-      fx = fx.filter(p => { p.t++; p.x += p.vx; p.y += p.vy; p.vy += 0.08; g.fillStyle = p.c; g.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); return p.t < p.life; });
+      fx = fx.filter(p => { p.t += SPD; p.x += p.vx * SPD; p.y += p.vy * SPD; p.vy += 0.08 * SPD; g.fillStyle = p.c; g.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); return p.t < p.life; });
       HV.present();
     }
     function loop(now) { if (!cv.isConnected) { raf = 0; return; } raf = requestAnimationFrame(loop); render(now); }
@@ -416,7 +421,7 @@
     function walk(a, x1, y1, ms, dir) {
       return new Promise(res => {
         const x0 = a.x, y0 = a.y, t0 = performance.now(); a.walking = true; if (dir) a.dir = dir; a.flip = dir === 'side' && x1 < x0;
-        const step = now => { const k = ms > 0 ? Math.min(1, (now - t0) / ms) : 1; a.x = x0 + (x1 - x0) * k; a.y = y0 + (y1 - y0) * k; if (k < 1 && cv.isConnected) requestAnimationFrame(step); else { a.walking = false; res(); } };
+        const step = now => { const k = ms > 0 ? Math.min(1, (now - t0) * SPD / ms) : 1; a.x = x0 + (x1 - x0) * k; a.y = y0 + (y1 - y0) * k; if (k < 1 && cv.isConnected) requestAnimationFrame(step); else { a.walking = false; res(); } };
         requestAnimationFrame(step);
       });
     }
@@ -535,7 +540,7 @@
     let sel = -1, parts = [], fireHi = null, fireAt = -1;
     const fc = document.createElement('canvas'); fc.width = 16; fc.height = 16; const fg = fc.getContext('2d', { willReadFrequently: true });
     function move(a, x1, y1, dir, then) {
-      const ms = 2500 * Math.hypot(x1 - a.x, y1 - a.y) / Math.max(1, FULL);   // 앞까지 2.5초(빠르다는 말씀에 1.8초에서 늦춤)
+      const ms = 2500 / SPD * Math.hypot(x1 - a.x, y1 - a.y) / Math.max(1, FULL);   // 앞까지 2.5초(빠르다는 말씀에 1.8초에서 늦춤)
       a.mv = { x0: a.x, y0: a.y, x1, y1, t0: performance.now(), ms, then }; a.dir = dir; a.pose = 'idle';
     }
     function arrive(a, look) {
@@ -691,7 +696,7 @@
     async function go(to, ms) {
       walking = true; if (!raf) raf = requestAnimationFrame(draw);
       // 걸어가는 모습이 보여야 어디로 가는지 알 수 있어서, '애니메이션 줄이기' 설정이어도 걷는다(작게 옆으로 움직일 뿐)
-      const from = pos || to, d = Math.hypot(to.x - from.x, to.y - from.y), dur = d < 2 ? 0 : Math.min(2000, Math.max(450, d * (ms || 6)));
+      const from = pos || to, d = Math.hypot(to.x - from.x, to.y - from.y), dur = d < 2 ? 0 : Math.round(Math.min(2000, Math.max(450, d * (ms || 6))) / SPD);
       cv.style.transition = `transform ${dur}ms linear`; put(to.x, to.y);
       await new Promise(r => setTimeout(r, dur)); walking = false; cv.style.transition = ''; requestAnimationFrame(draw);
     }
@@ -705,7 +710,7 @@
         dir = v ? (s.door.y < pos.y ? 'back' : 'front') : 'side'; flip = !v && s.door.x < pos.x;
         await go(s.door); dir = btn.dataset.side === 'n' ? (v ? 'side' : 'back') : (v ? 'side' : 'front'); flip = v && btn.dataset.side === 'n';
         requestAnimationFrame(draw);
-        await new Promise(r => setTimeout(r, 280));   // 문 앞에서 잠깐 문을 바라본 뒤 들어감
+        await new Promise(r => setTimeout(r, 280 / SPD));   // 문 앞에서 잠깐 문을 바라본 뒤 들어감
       },
     };
   }
@@ -749,12 +754,12 @@
     el.innerHTML = `<div class="rays" aria-hidden="true"></div><div class="ico">${iconHTML}</div><b>${kind === 'learn' ? '스킬 습득!' : '스킬 해제'}</b><span>${esc(name)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}`;
     document.body.appendChild(el);
     if (kind === 'learn') { const r = el.querySelector('.ico').getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2); }
-    setTimeout(() => el.classList.add('out'), RM ? 700 : 1000); setTimeout(() => el.remove(), RM ? 900 : 1400);
+    setTimeout(() => el.classList.add('out'), 1000 / SPD); setTimeout(() => el.remove(), 1400 / SPD);
   }
   // 층 이름 띠(예: '3층 · 2학년 스킬 수련장')
   function banner(text, sub) {
     const el = document.createElement('div'); el.className = 'fx-banner'; el.innerHTML = `<b>${esc(text)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}`;
-    document.body.appendChild(el); setTimeout(() => el.classList.add('out'), 1500); setTimeout(() => el.remove(), 2000);
+    document.body.appendChild(el); setTimeout(() => el.classList.add('out'), 1500 / SPD); setTimeout(() => el.remove(), 2000 / SPD);
   }
 
   /* ═════════ 전직 의식(옥상, 2026-12-05 선생님 요청 '전직하니까 빠바밤'): 마법진 → 빛기둥 → 한 번 번쩍 → 새 모습 + 팡파르 + '전직 완료!' ═════════
@@ -830,10 +835,10 @@
           for (let i = 0; i < 44; i++) { const a = i / 44 * Math.PI * 2, v = .9 + Math.random() * 1.4; parts.push({ x: cx, y: fy - 22, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8 - .3, gv: .04, life: 34 + Math.random() * 16, c: i % 3 ? GL : lite, out: true }); }
           for (let i = 0; i < 70; i++) conf.push({ x: Math.random() * W, y: -Math.random() * 50, vy: .35 + Math.random() * .5, ph: Math.random() * 6, c: CONF[i % CONF.length], w: i % 4 ? 1 : 2 });
         }
-        setTimeout(() => el.classList.add('hint'), RM ? 300 : 1100);
+        setTimeout(() => el.classList.add('hint'), 1100 / SPD);
       }
       function frame(now) {
-        const t = now - t0;
+        const t = (now - t0) * SPD;
         if (phase === 1 && t >= T1) toResult(true);
         g.drawImage(bg, 0, 0);
         if (phase === 1) {
@@ -852,7 +857,7 @@
           hero(A, lift);
           if (wh) hero(Aw, lift, wh);
         } else {
-          const u = now - t2, fade = Math.max(0, 1 - u / 700), down = RM ? 0 : Math.max(0, 4 - u / 80);
+          const u = (now - t2) * SPD, fade = Math.max(0, 1 - u / 700), down = RM ? 0 : Math.max(0, 4 - u / 80);
           rays(RM ? 0 : u / 2600, .17);
           circle(t, 1, .5 + .5 * fade);
           if (fade > 0) { const w = Math.round(24 * fade); g.globalAlpha = .4 * fade; g.fillStyle = lite; g.fillRect(cx - w / 2, 0, w, fy); g.globalAlpha = 1; }
@@ -873,15 +878,15 @@
       }
       function close() {
         if (closing) return; closing = true; cancelAnimationFrame(raf); removeEventListener('resize', fit);
-        el.classList.add('out'); setTimeout(() => { el.remove(); done(); }, RM ? 60 : 380);
+        el.classList.add('out'); setTimeout(() => { el.remove(); done(); }, 380 / SPD);
       }
-      const act = () => { if (phase === 1) toResult(false); else if (performance.now() - t2 > (RM ? 150 : 500)) close(); };
+      const act = () => { if (phase === 1) toResult(false); else if (performance.now() - t2 > 500 / SPD) close(); };
       el.addEventListener('click', act);
       el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); act(); } });
       if (RM) toResult(false); else sfx('charge');
       el.focus({ preventScroll: true });
       raf = requestAnimationFrame(frame);
-      setTimeout(() => { if (!closing && phase === 2 && performance.now() - t2 > 6500) close(); }, RM ? 7000 : T1 + 7000);
+      setTimeout(() => { if (!closing && phase === 2 && performance.now() - t2 > 6500) close(); }, T1 / SPD + 7000);
     });
   }
 
@@ -939,5 +944,5 @@
     return cv;
   }
 
-  window.World = { HiView, Building, Scene, Camp, gateBG, lobbyBG, roofBG, FLOORS, floorHTML, Walker, scrollArt, unroll, burst, skillFx, banner, jobChange, sfx, setSound, get sound() { return SFX.on; }, radar, fitInt, sleep, RM };
+  window.World = { SPD, HiView, Building, Scene, Camp, gateBG, lobbyBG, roofBG, FLOORS, floorHTML, Walker, scrollArt, unroll, burst, skillFx, banner, jobChange, sfx, setSound, get sound() { return SFX.on; }, radar, fitInt, sleep, RM };
 })();

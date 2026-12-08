@@ -484,6 +484,22 @@
   const waitMsg = w => `${Core.semName(w.k)} 빈 칸 ${w.n}개를 먼저 채워야 익힐 수 있어요.`;
   const fxChip = (k, c) => `<button type="button" class="fx" data-course="${esc(c)}" data-sem="${k}">${ic((M.C[c] || {}).ic || 'book', '#fdf8ea', 'sm')}${esc(c)} <small>${Core.creditOf(M, k, c)}학점</small></button>`;
   // 과목 카드(창)
+  // 이수 학점 한눈에: 국·수·영 · 공통 · 일반 · 진로 · 융합 · 전체(2026-12-08 선생님: 스킬을 고를 때마다 학점 변화가 보이게)
+  const CR_T = ['공통', '일반', '진로', '융합'];
+  const crItems = cr => [['국·수·영', cr.basic.got, `/${cr.basic.max} 이하`, cr.basic.over], ...CR_T.map(t => [t, cr.byType[t] || 0]), ['전체', cr.total.got, `/${cr.total.planned}`]];
+  // prev: 바로 전 학점 → 바뀐 칸에 +/− 표시
+  function creditBar(cr, prev) {
+    const P = prev ? crItems(prev) : null;
+    return `<div class="crbar" role="group" aria-label="이수 학점(1~3학년 합)"><span class="cr-cap">이수 학점 <small>1~3학년 합</small></span>${crItems(cr).map(([l, n, of, bad], i) => { const d = P ? n - P[i][1] : 0;
+      return `<span class="cr-i${bad ? ' bad' : ''}${d ? ' chg' : ''}"><small>${l}</small><b>${n}</b>${of ? `<i>${of}</i>` : ''}${d ? `<em class="${d > 0 ? 'up' : 'dn'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</em>` : ''}</span>`; }).join('')}</div>`;
+  }
+  // 스킬 두루마리: 익히면(지우면) 어느 학점이 얼마나 바뀌는지 미리
+  function crPreview(k, c, add) {
+    const S2 = Object.assign({}, S, { picks: new Set(S.picks) }); S2.picks[add ? 'add' : 'delete'](`${k}|${c}`);
+    const a = Core.credits(M, S2), A = crItems(a), B = crItems(Core.credits(M, S));
+    const ch = A.map((x, i) => [x[0], x[1] - B[i][1], x[1]]).filter(x => x[1]);
+    return ch.length ? `<p class="crprev">${add ? '익히면' : '지우면'} 학점: ${ch.map(([l, d, n]) => `${l} <b class="${d > 0 ? 'up' : 'dn'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</b>${l === '국·수·영' ? ` <small>(${n}/${a.basic.max}${a.basic.over ? ', 넘어요!' : ''})</small>` : l === '전체' ? ` <small>(${n}/${a.total.planned})</small>` : ''}`).join(' · ')}</p>` : '';
+  }
   function openCourse(k, c, fromBlock) {
     const x = M.C[c] || { n: c, k: [] }, b = Core.blockOf(M, k, c), on = S.picks.has(`${k}|${c}`);
     const where = [];
@@ -516,14 +532,17 @@
       ${pre.length || next.length ? `<dt>익히는 조건</dt><dd>${pre.length ? `${pre.map(esc).join(', ')} 먼저(앞 학기)` : '조건 없음'}${next.length ? ` → 다음 스킬: ${next.map(esc).join(', ')}` : ''}</dd>` : ''}
       ${rel.length ? `<dt>연계 학과</dt><dd><div class="chips">${rel.map(m => `<button type="button" class="chip" data-major="${esc(m.id)}">${esc(m.n)}</button>`).join('')}</div></dd>` : ''}
       ${x.tip ? `<dt>선생님 한마디</dt><dd>${esc(x.tip)}</dd>` : ''}</dl>
+      ${fromBlock && b && Core.isOpen(S, k) && !semWait(k) && (on || pickCheck(k, c).ok) ? crPreview(k, c, !on) : ''}
       <div class="acts">${act}${fromBlock && G.back ? `<button class="pxbtn plain" type="button" data-act="back">◀ ${esc(G.back.roomLabel || '교실')}로</button>` : ''}</div>
       <p class="src">과목 소개: ${esc(x.src || '2022 개정 교육과정 기준 초안')}</p>`, null, 'card');
     $('#sheetBody').onclick = e => {
       const t = e.target.closest('[data-act="toggle"]');
-      if (t) { const bk = fromBlock && G.back; closeSheet(); doToggle(k, c, !!bk); if (bk) openBlock(bk.k, bk.bid, bk.roomLabel, { y: bk.y, c }); return; }
+      if (t) { const bk = fromBlock && G.back, before = Core.credits(M, S); closeSheet(); doToggle(k, c, !!bk); if (bk) openBlock(bk.k, bk.bid, bk.roomLabel, { y: bk.y, c, prev: before }); return; }
       if (e.target.closest('[data-act="back"]')) { const bk = G.back; openBlock(bk.k, bk.bid, bk.roomLabel, { y: bk.y, c }); return; }
       if (e.target.closest('[data-act="goroom"]')) { closeSheet(); goRoom(rm ? rm.n : floorOf(k), rm && rm.room); return; }
-      const mj = e.target.closest('[data-major]'); if (mj) openMajor(mj.dataset.major);
+      // 연계 학과 두루마리에서 돌아올 곳: 교실에서 열었으면 그 교실(스킬 고르는 창), 아니면 이 스킬 설명(2026-12-08 선생님)
+      const mj = e.target.closest('[data-major]');
+      if (mj) { const bk = fromBlock && G.back; openMajor(mj.dataset.major, bk ? { label: `◀ ${joRo(bk.roomLabel || '교실')} 돌아가기`, room: true, go: () => openBlock(bk.k, bk.bid, bk.roomLabel, { y: bk.y, c }) } : { label: `◀ ${c} 설명으로`, go: () => openCourse(k, c, fromBlock) }); }
     };
   }
   function doToggle(k, c, quiet) {
@@ -537,10 +556,10 @@
       return;
     }
     const x = M.C[c] || {};
-    if (r.on) World.skillFx(ic(x.ic || 'book', '#1a1230', 'x2'), c, r.unlocked && r.unlocked.length ? `잠금 해제: ${r.unlocked.join(', ')}` : `${Core.semName(k)} · ${Core.creditOf(M, k, c)}학점`, 'learn');
+    if (r.on) World.skillFx(ic(x.ic || 'book', '#1a1230', 'x2'), c, r.unlocked && r.unlocked.length ? `잠금 해제: ${r.unlocked.join(', ')}` : `${Core.semName(k)} · ${x.t ? x.t + ' ' : ''}${Core.creditOf(M, k, c)}학점`, 'learn');
     else World.skillFx(ic(x.ic || 'book', '#fdf8ea', 'x2'), c, r.gone && r.gone.length ? `${r.gone.join(', ')}도 함께 지워졌어요` : '', 'unlearn');
     const cr = Core.credits(M, S);
-    if (r.on && waited && !semWait(nextK)) setTimeout(() => { World.banner(`${Core.semName(nextK)} 열림!`, `${Core.semName(k)} 스킬을 다 익혔어요`); sfx('levelup'); }, 1300);
+    if (r.on && waited && !semWait(nextK)) setTimeout(() => { World.banner(`${Core.semName(nextK)} 열림!`, `${Core.semName(k)} 스킬을 다 익혔어요`); sfx('levelup'); }, 1300 / World.SPD);
     if (r.on && cr.basic.over) setTimeout(() => toast(`국어·수학·영어가 ${cr.basic.got}학점이에요. 기준 ${cr.basic.max}학점을 넘어요!`, 4200), 1500);
     markDirty(); route(true);
     const el = document.querySelector(`.sk[data-sem="${k}"][data-course="${CSS.escape(c)}"]`); if (el) { el.classList.add('pop'); if (!quiet) el.focus({ preventScroll: true }); }
@@ -569,7 +588,8 @@
   }
 
   /* ───────── 학과 카드 ───────── */
-  function openMajor(id) {
+  // back: { label, go, room } — 스킬 두루마리에서 열었을 때 돌아가는 단추(room: 교실 창으로 돌아감)
+  function openMajor(id, back) {
     const m = M.byId[id]; if (!m) return;
     const f = Core.best(M, S, m, null, 'miss');
     // 옥상(전직의 장소)에서만: 조건을 채운 학과는 '이 학과로 전직하기', 모자라면 몇 개 더 필요한지(2026-12-05 선생님 요청)
@@ -582,14 +602,16 @@
       <p>${esc(m.d || '학과 소개 준비 중이에요.')}</p>
       ${careerHTML(m, 5, '#5c2a0c', false)}
       ${jobRow}
-      <div class="acts"><a class="pxbtn${onRoof && canJob && !isJob ? ' plain' : ''}" href="#/goal/${encodeURIComponent(m.id)}">${ic('route', '#1a1230')} 노선도·진로 보기</a><button class="pxbtn ${G.target === m.id ? 'green' : 'plain'}" type="button" data-act="settarget">${G.target === m.id ? '★ 전직 목표' : '전직 목표로 정하기'}</button></div>
+      <div class="acts"><a class="pxbtn${onRoof && canJob && !isJob ? ' plain' : ''}" href="#/goal/${encodeURIComponent(m.id)}">${ic('route', '#1a1230')} 노선도·진로 보기</a><button class="pxbtn ${G.target === m.id ? 'green' : 'plain'}" type="button" data-act="settarget">${G.target === m.id ? '★ 전직 목표' : '전직 목표로 정하기'}</button>${back ? `<button class="pxbtn plain" type="button" data-act="mback">${esc(back.label)}</button>` : ''}</div>
       <p class="src">${srcLine(m)}<br>권장과목은 지원 자격이 아니라 평가 참고예요.</p>`);
     $('#sheetBody').onclick = e => {
       if (e.target.closest('[data-act="jobchange"]')) { askJob(m, f); return; }
+      if (back && e.target.closest('[data-act="mback"]')) { back.go(); return; }
       if (e.target.closest('a[href^="#/goal"]')) closeSheet();
       if (e.target.closest('[data-act="settarget"]')) {
         if (G.target === m.id) { G.target = null; toast('전직 목표를 지웠어요'); } else { G.target = m.id; G.ri = f.ri || 0; toast(`${jo(m.n, '을', '를')} 전직 목표로 정했어요`); sfx('levelup'); }
-        markDirty(); closeSheet(); if (/^#\/(roof|goal|stage|map)/.test(location.hash)) route(true);
+        markDirty(); if (back && back.room) { back.go(); return; }   // 교실에서 왔으면 교실 창으로(목표 표시가 바로 보임)
+        closeSheet(); if (/^#\/(roof|goal|stage|map)/.test(location.hash)) route(true);
       }
     };
   }
@@ -699,7 +721,7 @@
   function treeGo() {
     const t = $('#rtree'); if (!t || !t.classList.contains('pre')) return;
     void t.offsetWidth;
-    requestAnimationFrame(() => requestAnimationFrame(() => { t.classList.remove('pre'); setTimeout(() => t.classList.remove('go'), 1600); }));
+    requestAnimationFrame(() => requestAnimationFrame(() => { t.classList.remove('pre'); setTimeout(() => t.classList.remove('go'), 1600 / World.SPD); }));
   }
   // 학과 소개(옥상 두루마리 · 노선도 옆 칸) — 2026-12-07 선생님: 대학에서 배우는 과목에 힘이 과하게 들어감 → 졸업 후 하는 일·진로가 먼저, 직업마다 한 줄 설명.
   // 순서: 졸업 후 하는 일(앞 n개 + 더 보기) → 이런 곳에서 일해요(기업·연구·공공) → 관련 자격 → 이런 학생에게 → 대학에서 배우는 과목(접힘)
@@ -899,6 +921,7 @@
       <table class="sp-t"><thead><tr><th>학기</th><th>고른 과목</th><th class="n">학점</th></tr></thead><tbody>${rows}</tbody></table>
       ${jointTotal() ? `<p class="sp-j">공동 교육과정 +${jointTotal()}학점</p>` : ''}
       <ul class="sp-chk"><li class="${I.empty ? 'bad' : 'ok'}">${I.empty ? `빈 칸 ${I.empty}개` : '빈 칸 없음'}</li><li class="${cr.basic.over ? 'bad' : 'ok'}">국어·수학·영어 <b>${cr.basic.got}학점</b> <small>(${cr.basic.max}학점 이하)</small></li><li>교과 이수학점 <b>${cr.total.got}/${cr.total.planned}</b></li></ul>
+      <ul class="sp-chk sp-ty" aria-label="과목 유형별 학점">${CR_T.map(t => `<li>${t} <b>${cr.byType[t] || 0}학점</b></li>`).join('')}</ul>
       <div class="sp-sign"><p>위와 같이 선택과목을 담임 선생님께 냅니다.</p><span class="sp-who">이름 <b>${esc(ME.me.이름 || '')}</b>
         <span class="stamp" id="subStamp"${I.same ? '' : ' hidden'}><b>제출 완료</b><small>${I.same ? esc(fmtTime(I.last.at)) : ''}</small></span></span></div></div>`;
   }
@@ -969,7 +992,7 @@
       if (SUB.sc !== sc || !acts.isConnected) return;
       const stp = $('#subStamp'); stp.querySelector('small').textContent = fmtTime(r.at); stp.hidden = false; stp.classList.remove('go'); void stp.offsetWidth; stp.classList.add('go');
       const pp = $('#subPaper'); pp.classList.remove('thud'); void pp.offsetWidth; pp.classList.add('thud');
-      sfx('stamp'); setTimeout(() => sfx('levelup'), 420);
+      sfx('stamp'); setTimeout(() => sfx('levelup'), 420 / World.SPD);
       me.pose = 'cheer'; pr.pose = 'wave'; hat.face = 'announce'; sc.sparkle(92, 60, 34);
       acts.innerHTML = subActs(I, true);
       let diffTxt = '';
@@ -1113,7 +1136,7 @@
         if (first || again) camp.select(CAMP.indexOf(d.c), d.l);
         // 처음부터 다시: 첫 시작과 똑같이 정문 인사 → 중앙 현관 → 계단으로(곧장 층으로 가 너무 빠르다는 선생님 말씀, 2026-12-08)
         if (again) { G.rechoose = false; G.at = null; }
-        setTimeout(() => { if (!go.isConnected) return; charFit = null; location.hash = first || again ? '#/gate' : '#/floor/' + (G.floor || floorOf(G.stage)); }, first || again ? 1400 : 0);
+        setTimeout(() => { if (!go.isConnected) return; charFit = null; location.hash = first || again ? '#/gate' : '#/floor/' + (G.floor || floorOf(G.stage)); }, first || again ? 1400 / World.SPD : 0);
       }
     };
   }
@@ -1190,7 +1213,7 @@
     // 왼쪽 뾰족 아치(중앙 현관)로 들어가기
     await pause(400); if (!alive()) return;
     await sc.walk(me, 50, 52, 2000, 'back'); if (!alive()) return;
-    let fade = setInterval(() => { me.alpha = Math.max(0, (me.alpha == null ? 1 : me.alpha) - 0.05); }, 50);
+    let fade = setInterval(() => { me.alpha = Math.max(0, (me.alpha == null ? 1 : me.alpha) - 0.05 * World.SPD); }, 50);
     await sc.walk(me, 50, 40, 1000, 'back'); clearInterval(fade); sfx('door'); if (!alive()) return;
     await pause(400); if (!alive()) return;
     // 현관 안(로비) → 왼쪽 안쪽 계단으로
@@ -1200,7 +1223,7 @@
     await pause(800); if (!alive()) return;
     await sc.walk(me, 38, 38, 2800, 'back'); if (!alive()) return;
     await said; await pause(Math.max(0, shown + 1500 - Date.now())); if (!alive()) return;
-    fade = setInterval(() => { me.alpha = Math.max(0, (me.alpha == null ? 1 : me.alpha) - 0.05); }, 50);
+    fade = setInterval(() => { me.alpha = Math.max(0, (me.alpha == null ? 1 : me.alpha) - 0.05 * World.SPD); }, 50);
     await sc.walk(me, 38, 30, 1000, 'back'); clearInterval(fade); sfx('step');
     await pause(300); if (!alive()) return;
     finish();
@@ -1338,8 +1361,8 @@
     const mv = G.move, hint = G.hint; G.move = null; G.hint = null;
     if (mv) {   // 움직임 줄이기여도 걸어 들어오고 계단으로 오른다(순간이동처럼 보인다는 선생님 말씀, 2026-12-08)
       const from = mv.from;
-      if (from === 0) { FB.place(1, 30); pan(1, 0); FB.focus(0); G.walking = true; await FB.enterFrom(30, 1.5); if (n > 1) { pan(n, 800 * (n - 1) + 300); await FB.climb(1, n, 800); } G.walking = false; }
-      else { FB.place(from === 6 ? 5 : from); pan(from, 0); FB.focus(0); G.walking = true; pan(n, 520 * Math.abs(n - from)); await FB.climb(from === 6 ? 5 : from, n); G.walking = false; }
+      if (from === 0) { FB.place(1, 30); pan(1, 0); FB.focus(0); G.walking = true; await FB.enterFrom(30, 1.5); if (n > 1) { pan(n, (800 * (n - 1) + 300) / World.SPD); await FB.climb(1, n, 800); } G.walking = false; }
+      else { FB.place(from === 6 ? 5 : from); pan(from, 0); FB.focus(0); G.walking = true; pan(n, 520 * Math.abs(n - from) / World.SPD); await FB.climb(from === 6 ? 5 : from, n); G.walking = false; }
       if (!strip.isConnected) return;
       FB.focus(n); World.banner(`${n}층`, FLOOR_T[n]); sfx('levelup');
     } else { FB.place(n); pan(n, 0); FB.focus(n); }
@@ -1408,6 +1431,7 @@
     sheet(`<h2>${ic('sword', '#24407a', 'x2')} ${esc(roomLabel || '')} <small>${esc(s.name)} 블록 ${esc(b.id)}</small></h2>
       ${w ? `<div class="box warn">${ic('lock', '#5c2a0c')} 아직 잠긴 교실이에요. ${waitMsg(w)} 스킬 설명은 지금도 볼 수 있어요.</div>` : ''}
       <p class="rule">${b.items.length}개 스킬 중 <b>${b.pick}개</b> 익히기 · 스킬마다 ${b.cr}학점 <span class="slots dk" aria-label="${on.length}/${b.pick}칸">${Array.from({ length: b.pick }, (_, j) => `<i class="${j < on.length ? 'f' : ''}"></i>`).join('')}</span></p>
+      ${creditBar(Core.credits(M, S), ret && ret.prev)}
       <div class="skills">${b.items.map(c => skillSlot(k, b, c, goalSet.has(c), fset)).join('')}</div>
       <p class="note">스킬을 누르면 설명 두루마리가 펼쳐져요. ★ 일반 · ★★ 진로 · ◆ 융합 선택${fset.size ? ' · ‘계열’ = 내 계열 학과들이 권하는 스킬' : ''}${tgt ? ' · ‘목표’ = 목표 학과에 필요한 스킬' : ''}</p>`, () => { G.back = null; }, 'wide');
     const body = $('#sheetBody');

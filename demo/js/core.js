@@ -334,24 +334,29 @@
   // 학기·학년·교과별 학점. got = 지금 장착(또는 들은) 학점, planned = 편성표대로 다 채웠을 때 학점
   function credits(M, S) {
     const sems = {}, grades = { 1: { got: 0, planned: 0 }, 2: { got: 0, planned: 0 }, 3: { got: 0, planned: 0 } }, byGroup = {};
+    const byType = {};   // 과목 유형(공통·일반·진로·융합)별 학점(2026-12-08 선생님: 고를 때·제출서에서 보이게)
     let basic = 0, basicPlannedMax = 0;
-    const addG = (g, cr) => { byGroup[g || '기타'] = (byGroup[g || '기타'] || 0) + cr; if (BASIC.includes(g)) basic += cr; };
+    const addT = (t, cr) => { byType[t || '기타'] = (byType[t || '기타'] || 0) + cr; };
+    const addG = (c, cr) => { const x = M.C[c] || {}, g = x.g; byGroup[g || '기타'] = (byGroup[g || '기타'] || 0) + cr; if (BASIC.includes(g)) basic += cr; addT(x.t, cr); };
     for (const s of M.stages) {
       const sc = semCourses(M, S, s.key);
       let got = 0, assumed = 0, empty = 0;
       const rows = [];
       if (sc.record) {
-        s.fixed.forEach(x => { got += x.cr; addG((M.C[x.c] || {}).g, x.cr); rows.push({ c: x.c, cr: x.cr, kind: 'fixed' }); });
-        sc.chosen.forEach(c => { const cr = creditOf(M, s.key, c); got += cr; addG((M.C[c] || {}).g, cr); rows.push({ c, cr, kind: 'record' }); });
+        s.fixed.forEach(x => { got += x.cr; addG(x.c, x.cr); rows.push({ c: x.c, cr: x.cr, kind: 'fixed' }); });
+        sc.chosen.forEach(c => { const cr = creditOf(M, s.key, c); got += cr; addG(c, cr); rows.push({ c, cr, kind: 'record' }); });
       } else {
-        s.fixed.forEach(x => { got += x.cr; addG((M.C[x.c] || {}).g, x.cr); rows.push({ c: x.c, cr: x.cr, kind: 'fixed' }); });
+        s.fixed.forEach(x => { got += x.cr; addG(x.c, x.cr); rows.push({ c: x.c, cr: x.cr, kind: 'fixed' }); });
         if (!isOpen(S, s.key)) {               // 잠긴 학기, 기록 없음: 블록은 정원만큼 들었다고 본다(과목은 모름)
-          s.blocks.forEach(b => { assumed += b.pick * b.cr; byGroup['(선택, 기록 없음)'] = (byGroup['(선택, 기록 없음)'] || 0) + b.pick * b.cr; });
+          s.blocks.forEach(b => {
+            assumed += b.pick * b.cr; byGroup['(선택, 기록 없음)'] = (byGroup['(선택, 기록 없음)'] || 0) + b.pick * b.cr;
+            const ts = new Set(b.items.map(c => (M.C[c] || {}).t)); addT(ts.size === 1 ? [...ts][0] : '기록 없음', b.pick * b.cr);   // 블록 과목이 모두 같은 유형이면 그 유형(1학년 교양 블록 = 일반)
+          });
           got += assumed;
         } else {
           s.blocks.forEach(b => {
             const p = picksOfBlock(S, b);
-            p.forEach(c => { got += b.cr; addG((M.C[c] || {}).g, b.cr); rows.push({ c, cr: b.cr, kind: 'pick', b: b.id }); });
+            p.forEach(c => { got += b.cr; addG(c, b.cr); rows.push({ c, cr: b.cr, kind: 'pick', b: b.id }); });
             empty += b.pick - p.length;
           });
         }
@@ -369,7 +374,7 @@
       });
     }
     const got = SEMS.reduce((a, k) => a + sems[k].got, 0), planned = SEMS.reduce((a, k) => a + sems[k].planned, 0);
-    return { sems, grades, byGroup, total: { got, planned }, basic: { got: basic, max: M.std.basicMax, over: basic > M.std.basicMax, canReach: basic + basicPlannedMax }, std: M.std };
+    return { sems, grades, byGroup, byType, total: { got, planned }, basic: { got: basic, max: M.std.basicMax, over: basic > M.std.basicMax, canReach: basic + basicPlannedMax }, std: M.std };
   }
 
   /* ───── 진행 상태 ───── */

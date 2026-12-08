@@ -222,6 +222,17 @@ body.cine #tabs{display:none}
 .sheet .sk:focus-visible{outline-color:var(--navy)}
 @media (max-width:560px){.skills{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.sk{min-height:140px}.sk .fr{width:64px;height:64px}}
 .sheet .rule{font-size:15px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+/* 교실 창: 이수 학점 표(스킬을 고르면 바뀐 칸에 +/−). 목록을 내려도 위에 붙어 있음. 글씨는 도트 맞춤 뒤에도 커지는 20px·15px */
+.crbar{position:sticky;top:-30px;z-index:2;display:grid;grid-template-columns:auto repeat(6,minmax(0,1fr));gap:6px;align-items:stretch;margin:0 0 10px;padding:14px 0 8px;background:var(--paperTex,#f3e2b8) 0 0/64px 64px}
+.cr-cap{display:flex;flex-direction:column;justify-content:center;font-size:15px;color:#5c2a0c;padding-right:4px}.cr-cap small{font-size:15px;color:#6b5a3a}
+.cr-i{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 2px;background:#fffbea;box-shadow:0 0 0 2px #b88a50;color:var(--ink);text-align:center;line-height:1.2}
+.cr-i small{font-size:15px;color:#5c4a2a}.cr-i b{font-weight:400;font-size:20px;color:#3a2410}.cr-i i{font-style:normal;font-size:15px;color:#6b5a3a}
+.cr-i.bad{background:#ffe1d6}.cr-i.bad b{color:#b4231c}
+.cr-i.chg{box-shadow:0 0 0 3px var(--gold),0 0 0 5px var(--ink);animation:popt .5s steps(4)}
+.cr-i em{position:absolute;top:-12px;right:-6px;font-style:normal;font-size:15px;padding:0 5px;color:#fff;background:#1f7a3a;box-shadow:0 0 0 2px var(--ink)}.cr-i em.dn{background:#b4231c}
+.crprev{margin:12px 0 0!important;padding:8px 12px;background:#fffbea;box-shadow:0 0 0 2px #b88a50;font-size:16px}.crprev b{font-weight:400;font-size:20px}.crprev b.up{color:#1f7a3a}.crprev b.dn{color:#b4231c}.crprev small{font-size:15px;color:#6b5a3a}
+@media (max-width:640px){.crbar{grid-template-columns:repeat(3,minmax(0,1fr))}.cr-cap{grid-column:1/-1;flex-direction:row;gap:8px;padding:0}}
+@media (max-height:500px) and (orientation:landscape){.crbar{padding:24px 52px 8px 0}}   /* 휴대폰 가로: 위에 붙었을 때 닫기(×) 단추·두루마리 막대에 가리지 않게 */
 .semtabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 8px 8px}
 .semtabs a{font-size:14px;text-decoration:none;color:var(--ink);background:var(--paper);padding:10px 10px;min-height:44px;display:inline-flex;align-items:center;box-shadow:0 0 0 2px var(--ink)}
 .semtabs a[aria-current]{background:var(--gold)}
@@ -394,6 +405,7 @@ button.chip{min-width:44px;justify-content:center}
 .sp-chk li{padding:6px 12px;background:#fffbea;box-shadow:0 0 0 2px #b88a50}.sp-chk li b{font-weight:400;font-size:20px;color:#5c2a0c}.sp-chk li.bad{background:#ffe1d6}.sp-chk li.bad b{color:#b4231c}
 .sp-chk li::before{content:'· ';color:#7a4f36}.sp-chk li.ok::before{content:'✔ ';color:var(--ok)}.sp-chk li.bad{color:#b4231c}.sp-chk li.bad::before{content:'! ';color:#b4231c}
 .sp-chk small{font-size:15px;color:#6b5a3a}
+.sp-ty{margin-top:8px}.sp-ty li::before{content:none}
 .sp-sign{margin:16px 0 0;padding-top:10px;border-top:2px dashed #b88a50;font-size:15px}
 .sp-sign p{margin:0 0 8px}
 .sp-who{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px 14px;min-height:58px;color:#7a4f36}
