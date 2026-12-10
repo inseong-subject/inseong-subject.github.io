@@ -448,8 +448,40 @@
     return { warn, total, sems: cr.sems };
   }
 
+  // 자료 출처 모음(2026-12-10 선생님: 공식 출처를 게임에 — 링크 없이 모음 화면만).
+  // 시트의 출처 칸에서 그대로 모으므로 시트를 고치면 화면도 따라 바뀐다.
+  //  · 권장과목 출처: '<기관> 「<문서 이름>」(<발표>) <모집단위> · 원문 확인 <날짜>' 꼴이면 문서별로 묶는다
+  //  · 학과 출처: '대학 공식 학과정보(어디가) · <대학 모집단위>/… · 확인 <날짜>' → 대학별 학과 수
+  function sources(M) {
+    const DOC = /^(\S+) 「(.+?)」\(([^)]*)\)/, AD = /^대학 공식 학과정보\(어디가\) · (.+) · 확인 (\d{4}-\d{2}-\d{2})$/;
+    const docs = new Map(), none = [], ruleOther = new Map();
+    M.majors.forEach(m => m.rules.forEach(r => {
+      const d = DOC.exec(String(r.src || '').trim());
+      if (d) {
+        const k = d[1] + '|' + d[2];
+        if (!docs.has(k)) docs.set(k, { org: d[1], title: d[2], pub: d[3], majors: [] });
+        const e = docs.get(k); if (!e.majors.includes(m.n)) e.majors.push(m.n);
+      } else if (r.free && !r.y) { if (!none.includes(m.n)) none.push(m.n); }
+      else if (r.src) { const t = String(r.src).trim(); ruleOther.set(t, (ruleOther.get(t) || []).concat(m.n)); }
+    }));
+    const unis = new Map(), majorOther = []; let adN = 0, adDate = '';
+    (M.allMajors || M.majors).forEach(m => {
+      const a = AD.exec(String(m.src || '').trim());
+      if (!a) { if (m.src) majorOther.push(m.n); return; }
+      adN++; if (a[2] > adDate) adDate = a[2];
+      new Set(a[1].split('/').map(u => u.trim().split(/\s+/)[0]).filter(Boolean)).forEach(u => unis.set(u, (unis.get(u) || 0) + 1));
+    });
+    const cs = new Map(); Object.values(M.C).forEach(c => { const t = String(c.src || '').trim() || '출처 없음'; cs.set(t, (cs.get(t) || 0) + 1); });
+    return {
+      docs: [...docs.values()].sort((x, y) => y.majors.length - x.majors.length || x.org.localeCompare(y.org, 'ko')),
+      none, ruleOther: [...ruleOther.entries()].map(([src, majors]) => ({ src, majors: [...new Set(majors)] })),
+      adiga: { n: adN, date: adDate, unis: [...unis.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], 'ko')) }, majorOther,
+      courses: [...cs.entries()].sort((x, y) => y[1] - x[1]), year: M.year, jobs: Object.keys(M.jobDesc || {}).length
+    };
+  }
+
   const Core = { SEMS, semName, schoolYear, semIdx, semKey, BASIC, parseCSV, toObjects, buildModel, makeState, isOpen, blockOf, picksIn, picksOfBlock, semCourses, hadMap, has, preOk, canPick, toggle, prune,
-    fit, best, ranking, ending, routePicks, routeWarnings, credits, creditOf, stageState, emptySlots, toSems, fromSems, diffSems, checkPlan, offered, list, cleanJoint, jointText, parseJoint, jointCredits };
+    fit, best, ranking, ending, routePicks, routeWarnings, credits, creditOf, stageState, emptySlots, toSems, fromSems, diffSems, checkPlan, offered, list, cleanJoint, jointText, parseJoint, jointCredits, sources };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core;
   else root.Core = Core;
 })(typeof window !== 'undefined' ? window : globalThis);

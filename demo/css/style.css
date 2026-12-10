@@ -551,3 +551,6 @@ button.chip{cursor:pointer;min-height:44px}
   #printArea .ps-sign .ps-dt{margin:auto 0 0;text-align:right;font-size:9.5pt;padding-top:3mm}   /* 확인한 날(학생·학부모가 손으로) */
   #printArea .ps-sign .ps-dt + .ps-sg{margin-top:0;padding-top:2.5mm}
 }
+/* 자료 출처 모음(2026-12-10) */
+.srcs-btn{display:inline-flex;align-items:center;gap:6px;font-size:14px;padding:6px 0}
+.jdesc.srcs span+span{margin-top:2px;color:var(--muted);font-size:13px}

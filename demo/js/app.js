@@ -754,6 +754,28 @@
     return (ad ? `출처: 대학이 대입정보포털 ‘어디가’에 올린 학과정보(${esc(ad[1].split('/').join(', '))})의 교육목표·교육과정·졸업 후 진로를 바탕으로 쉬운 말로 다시 썼어요 · 확인 ${ad[2]}` : `학과 정보: ${esc(m.src || '초안')}`)
       + (M.jobDesc && Object.keys(M.jobDesc).length ? '<br>직업마다 붙은 한 줄 설명은 이해를 돕는 짧은 안내(초안)예요.' : '');
   }
+  // 자료 출처 모음 두루마리(2026-12-10 선생님: 공식 출처를 게임에, 링크 없이 모음 화면만).
+  // 내용은 시트 자료의 출처 칸에서 모은다(Core.sources) → 시트를 고치면 따라 바뀐다.
+  const SRCBTN = () => `<button class="link srcs-btn" type="button" data-srcs>${ic('file-certificate', '#24407a', 'sm')} 자료 출처 모두 보기</button>`;
+  function vSources() {
+    const X = Core.sources(M), col = '#24407a';
+    const li = (b, ...sp) => `<li><b>${b}</b>${sp.filter(Boolean).map(t => `<span>${t}</span>`).join('')}</li>`;
+    return `<h2>${ic('file-certificate', col, 'x2')} 자료 출처</h2>
+      <p class="mlead">이 게임의 과목·학과·전직 조건은 아래 공식 자료를 바탕으로 만들었어요.</p>
+      <h3 class="mh">${ic('school', col, 'sm')} 우리 학교 과목과 학기</h3>
+      <ul class="jdesc srcs">${li(`광주인성고등학교 ${esc(X.year || YEAR)}학년도 입학생 교육과정 편성표`, '층·교실에서 고르는 과목, 학기, 학점')}${li('2026학년도 교실 및 특별실 배치도', '학교 교육과정운영계획서 · 학교 지도')}</ul>
+      <h3 class="mh">${ic('books', col, 'sm')} 과목 소개(스킬북)</h3>
+      <ul class="jdesc srcs">${li('교육부 「2022 개정 교육과정」(교육부 고시 제2022-33호)', '과목의 성격과 배우는 내용을 바탕으로 쉬운 말로 썼어요', X.courses.map(([t, n]) => `${esc(t)} · ${n}과목`).join(' / '))}</ul>
+      <h3 class="mh">${ic('building-bank', col, 'sm')} 학과 소개</h3>
+      <ul class="jdesc srcs">${X.adiga.n ? li('대입정보포털 ‘어디가’(한국대학교육협의회) 대학 학과정보', `대학이 직접 올린 교육목표·교육과정·졸업 후 진로를 쉬운 말로 다시 썼어요 · 학과 ${X.adiga.n}개 · 확인 ${esc(X.adiga.date)}`,
+        `참고한 대학 ${X.adiga.unis.length}곳: ${X.adiga.unis.map(([u, n]) => `${esc(u)}(${n})`).join(', ')}`) : ''}${X.majorOther.length ? li('그 밖의 학과 정보', `${X.majorOther.map(esc).join(', ')} — 학과 소개 아래 출처 참고`) : ''}${X.jobs ? li('직업 한 줄 설명', '학과 정보를 바탕으로 만든 짧은 안내(초안)') : ''}</ul>
+      <h3 class="mh">${ic('route', col, 'sm')} 전직 조건(대학 권장과목)</h3>
+      <p class="note">대학 입학처가 발표한 2028학년도 원문을 확인해 옮겼어요.</p>
+      <ul class="jdesc srcs">${X.docs.map(d => li(`${esc(d.org)} 「${esc(d.title)}」`, `${esc(d.pub)} · 이 게임의 ${d.majors.length}개 학과`)).join('')}${X.ruleOther.map(o => li(esc(o.src), `${o.majors.map(esc).join(', ')}`)).join('')}</ul>
+      ${X.none.length ? `<p class="note">아직 2028학년도 발표 자료를 찾지 못한 학과 ${X.none.length}개(‘조건 없음’으로 보여요): ${X.none.map(esc).join(', ')}</p>` : ''}
+      <p class="src">권장과목은 지원 자격이 아니라 평가 참고예요. 대학 발표는 해마다 바뀔 수 있으니, 지원하기 전에 꼭 대학 입학처 안내를 확인해요.</p>`;
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-srcs]'); if (!b || !M) return; e.preventDefault(); e.stopPropagation(); sheet(vSources(), null, 'srcs-sheet'); }, true);
   function vGoal() {
     const H = Core.hadMap(M, S);
     const sel = G.goalSel && M.byId[G.goalSel] ? M.byId[G.goalSel] : null;
@@ -773,7 +795,7 @@
       <input class="txt" type="search" id="mq" placeholder="학과 이름 찾기" value="${esc(G.q)}" aria-label="학과 이름 찾기" style="width:calc(100% - 8px)">
       <div id="treeBox" ${asList ? 'hidden' : ''}><p class="note">계열을 누르면 그 계열 학과가 펼쳐져요. 가운데를 누르면 다시 계열 모두.</p>${vTree(H, sel, my, tgt)}</div>
       <div id="listBox" ${asList ? '' : 'hidden'}><p class="note">계열을 누르면 그 계열 학과가 펼쳐져요.</p><div class="fgrps">${groups}</div><p class="note" id="mqNone" ${G.q && !M.majors.some(qHit) ? '' : 'hidden'}>찾는 학과가 없어요.</p></div>
-      <p class="note">학과 목록은 계속 늘려 가요. 권장과목은 지원 자격이 아니라 평가 참고예요.</p></section>
+      <p class="note">학과 목록은 계속 늘려 가요. 권장과목은 지원 자격이 아니라 평가 참고예요.</p>${SRCBTN()}</section>
       <div class="gcols ${sel ? '' : 'one'}"><section class="win light pxbox" id="routeBox" style="--b1:#cfc4a4">${sel ? vRoute(sel) : `<h2>${ic('route', '#24407a')} 노선도</h2><p>가고 싶은 학과를 고르면, 우리 학교 편성표에서 어떤 과목을 언제 들으면 되는지 노선도로 보여 줘요. 그 학과에서 배우는 것과 졸업 후 진로도 옆에 함께 펼쳐져요.</p>`}</section>
       ${sel ? `<section class="win light pxbox" id="infoBox" style="--b1:#cfc4a4">${vInfo(sel)}</section>` : ''}</div>`;
   }
@@ -810,7 +832,7 @@
       <div class="row" style="margin-top:14px">
         <button class="pxbtn ${G.target === m.id && G.ri === ri ? 'green' : 'plain'}" type="button" data-act="target">${G.target === m.id && G.ri === ri ? '★ 전직 목표' : '전직 목표로 정하기'}</button>
         <button class="pxbtn plain" type="button" data-major="${esc(m.id)}">학과 소개</button></div>
-      <p class="src">기준: ${esc(f.r.src)}<br>권장과목은 지원 자격이 아니라 평가 참고예요. 대학마다 다르니 꼭 대학 안내를 확인해요.</p>`;
+      <p class="src">기준: ${esc(f.r.src)}<br>권장과목은 지원 자격이 아니라 평가 참고예요. 대학마다 다르니 꼭 대학 안내를 확인해요.<br>${SRCBTN()}</p>`;
   }
   $('#view').addEventListener('click', e => {
     const v = $('#view');
@@ -941,7 +963,7 @@
       ${n ? `<details class="win other-win"><summary>${ic('trophy', '#ffe08a')} 같은 스킬로 열린 다른 길 <b>${n}갈래</b><small>펼쳐 보기</small></summary>
         <p class="note">지금 스킬로 갈 수 있는 학과예요. 하나로 정해진 게 아니에요. 학과를 누르면 두루마리가 펼쳐지고, 여기서도 전직할 수 있어요.</p>
         ${groups.map(gr => `<div class="jgrp"><span class="tag f-${esc(gr.f)}">${esc(FIELD[gr.f] || gr.f)}${gr.f === my ? ' ★ 내 계열' : ''}</span><div class="jobs">${gr.list.map(x => jobCard(x.m)).join('')}</div></div>`).join('')}
-        <p class="src">권장과목은 지원 자격이 아니라 평가 참고예요. 어느 길로 갈지는 내가 정해요.</p></details>` : ''}
+        <p class="src">권장과목은 지원 자격이 아니라 평가 참고예요. 어느 길로 갈지는 내가 정해요.<br>${SRCBTN()}</p></details>` : ''}
       <p class="note subm-note">이 프로그램은 계획과 수요 파악용이에요. 실제 수강 신청은 학교 안내를 따라요.</p></section>`;
   }
   // 고치러 가기: 빈 칸이 있는 학기 층으로(없으면 첫 학기 층) 옥상에서 걸어 내려감
@@ -1532,7 +1554,7 @@
         ${groups.map(gr => `<div class="jgrp"><span class="tag f-${esc(gr.f)}">${esc(FIELD[gr.f] || gr.f)}${gr.f === my ? ' ★ 내 계열' : ''}</span><div class="jobs">${gr.list.map(x => jobCard(x.m)).join('')}</div></div>`).join('') || '<p>스킬을 더 익히면 열리는 학과가 나타나요.</p>'}
         <h3>한두 스킬만 더 익히면 열리는 길</h3><div class="jobs">${e.near.slice(0, 10).map(x => jobCard(x.m, x.f.missing, x.need)).join('') || '<p class="note">없음</p>'}</div>
         <div class="acts"><a class="pxbtn" href="#/ending">${ic('clipboard-check', '#1a1230')} 제출서 확인하기 ▶</a><button class="pxbtn plain" type="button" data-go="5">▼ 5층으로 내려가기</button></div>
-        <p class="src">권장과목은 지원 자격이 아니라 평가 참고예요. 어느 길로 갈지는 내가 정해요.</p></section></section>`;
+        <p class="src">권장과목은 지원 자격이 아니라 평가 참고예요. 어느 길로 갈지는 내가 정해요.<br>${SRCBTN()}</p></section></section>`;
   }
   function mountRoof() {
     const st = $('#roofStage'), sc = World.Scene(st, World.roofBG);
