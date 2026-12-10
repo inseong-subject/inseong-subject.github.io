@@ -92,7 +92,7 @@
     const majors = [], byId = {};
     (d.majors || []).forEach(r => {
       const id = (r['학과ID'] || '').trim(); if (!id) return;
-      const m = { id, n: r['학과명'] || id, f: r['계열'] || '기타', ic: r['아이콘'] || 'school', d: r['한줄소개'] || '', s: list(r['대학에서배우는것']), j: list(r['졸업후']), fit: r['이런학생'] || '', cn: r['커리어넷학과코드'] || '', src: r['출처'] || '', rules: [] };
+      const m = { id, n: r['학과명'] || id, f: r['계열'] || '기타', ic: r['아이콘'] || 'school', d: r['한줄소개'] || '', s: list(r['대학에서배우는것']), j: list(r['졸업후']), fit: r['이런학생'] || '', src: r['출처'] || '', rules: [] };
       // 학과 정보(노선도 옆 칸): 주요교과목 '과목:설명/…', 관련직업·관련자격 '/', 진출분야 '기업:…|연구:…|공공:…'
       m.cs = list(r['주요교과목']).map(x => { const i = x.indexOf(':'); return i < 0 ? { n: x, d: '' } : { n: x.slice(0, i).trim(), d: x.slice(i + 1).trim() }; }).filter(x => x.n);
       m.jobs = list(r['관련직업']); m.certs = list(r['관련자격']);
@@ -102,7 +102,7 @@
     (d.rules || []).forEach(r => {
       const id = (r['학과ID'] || '').trim(); if (!id) return;
       let m = byId[id];
-      if (!m) { m = byId[id] = { id, n: r['학과명'] || id, f: '기타', ic: 'school', d: '', s: [], j: [], fit: '', cn: '', src: '', cs: [], jobs: [], certs: [], paths: {}, rules: [] }; majors.push(m); }
+      if (!m) { m = byId[id] = { id, n: r['학과명'] || id, f: '기타', ic: 'school', d: '', s: [], j: [], fit: '', src: '', cs: [], jobs: [], certs: [], paths: {}, rules: [] }; majors.push(m); }
       const u = r['기준대학'] || '', y = String(r['연도'] || ''), kind = (r['구분'] || '').trim();
       let rule = m.rules.find(x => x.u === u && x.y === y);
       if (!rule) m.rules.push(rule = { u, y, ex: true, core: [], rec: [], nof: [], src: r['출처'] || '' });
@@ -111,8 +111,11 @@
       else if (kind === '권장') { rule.rec.push(...list(r['과목'])); rule.ex = false; }
       else if (kind === '핵심') { rule.core.push(...list(r['과목'])); rule.ex = false; }
       else if (kind === '추천') rule.core.push(...list(r['과목']));
+      // 없음: 대학이 권장과목을 따로 정하지 않았거나(예: 중앙대 인문계열) 발표 자료를 아직 못 찾은 학과(2026-12-10).
+      // 과목 칸은 학생에게 보여 줄 안내 글. 고를 스킬 조건이 없으므로 어떤 스킬로도 전직할 수 있고, 엔딩(열린 길)에는 넣지 않는다.
+      else if (kind === '없음') { rule.free = true; rule.note = String(r['과목'] || '').trim(); rule.ex = false; }
     });
-    // 기준 이름에 '예시'가 있으면(커리어넷 예시 등) 공식 기준이 아님. 공식 기준을 앞에, 예시를 뒤에
+    // 기준 이름에 '예시'가 있으면 공식 기준이 아님. 공식 기준을 앞에, 예시를 뒤에
     majors.forEach(m => { m.rules.forEach(r => { if (/예시/.test(r.u)) r.ex = true; }); m.rules.sort((a, b) => a.ex - b.ex); });
     const std = Object.assign({}, DEFAULT_STD, opt.std || {});
     // 직업설명 탭: 직업명 → 한 줄 설명(학과 소개의 '졸업 후 하는 일', 2026-12-07)
@@ -212,6 +215,7 @@
   function fit(M, S, m, ri, H) {
     H = H || hadMap(M, S);
     const r = m.rules[ri] || m.rules[0];
+    if (r.free) return { r, ri: m.rules.indexOf(r), pts: 0, tot: 0, pct: 0, core: [], rec: [], nof: [], fixedOk: [], off: [], missing: 0, missCore: [], ch: 0, rh: 0, free: true };
     let pts = 0, tot = 0;
     const core = [], rec = [], nof = [], fixedOk = [], off = [];
     const item = (c, w, arr) => {

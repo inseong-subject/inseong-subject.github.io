@@ -424,7 +424,7 @@
   }
   function targetCard(m) {
     const f = Core.fit(M, S, m, G.ri);
-    return `<div class="row">${ic(m.ic, '#fdf8ea', 'x2')}<div><b style="font-size:18px">${esc(m.n)}</b><br><span class="note">${esc(ruleName(f.r))} 기준 · ${f.missing ? `스킬 ${f.missing}개 더 필요` : '필요한 스킬을 다 익혔어요!'}</span></div></div>
+    return `<div class="row">${ic(m.ic, '#fdf8ea', 'x2')}<div><b style="font-size:18px">${esc(m.n)}</b><br><span class="note">${esc(ruleName(f.r))}${f.free ? ' · 꼭 익힐 스킬 조건 없음' : ` 기준 · ${f.missing ? `스킬 ${f.missing}개 더 필요` : '필요한 스킬을 다 익혔어요!'}`}</span></div></div>
       ${f.missing ? `<p><span class="slots">${Array.from({ length: Math.min(f.missing, 8) }, () => '<i></i>').join('')}</span> <span class="need">${esc(f.missCore.map(x => x.c).concat(f.nof.filter(g => g.short).map(g => g.label)).slice(0, 4).join(', '))}</span></p>` : ''}
       <div class="row"><a class="pxbtn sm" href="#/goal/${encodeURIComponent(m.id)}">${ic('route', '#1a1230')} 노선도 보기</a></div>`;
   }
@@ -470,7 +470,7 @@
       <aside>
         <section class="win"><h2>${ic('target', '#ffe08a')} 전직 목표</h2>${tgt ? targetCard(tgt) : `<p class="note">전직 목표 학과를 정하면 필요한 스킬에 '목표' 표시가 붙어요.</p><a class="pxbtn sm" href="#/goal">학과 고르기</a>`}</section>
         <section class="win"><h2>${ic('star', '#ffe08a')} 스킬이 맞는 학과</h2>
-          <ol class="gauges">${rk.map(x => `<li><button type="button" data-major="${esc(x.m.id)}">${ic(x.m.ic, '#fdf8ea')}<span class="nm">${esc(x.m.n)}</span><span class="lbl ${!x.f.missing && x.f.tot ? 'ok' : ''}">${!x.f.tot ? '' : x.f.missing ? `${x.f.missing}과목 더` : '열림!'}</span></button></li>`).join('')}</ol>
+          <ol class="gauges">${rk.map(x => `<li><button type="button" data-major="${esc(x.m.id)}">${ic(x.m.ic, '#fdf8ea')}<span class="nm">${esc(x.m.n)}</span><span class="lbl ${!x.f.missing && x.f.tot ? 'ok' : ''}">${x.f.free ? '조건 없음' : !x.f.tot ? '' : x.f.missing ? `${x.f.missing}과목 더` : '열림!'}</span></button></li>`).join('')}</ol>
           <p class="note">익힌 스킬이 많이 맞는 순서예요. 누르면 학과 소개를 봐요.</p></section>
         <section class="win"><h2>${ic('list-check', '#ffe08a')} 학점</h2>${creditSummary(cr)}</section>
       </aside></div>`;
@@ -593,13 +593,14 @@
     const m = M.byId[id]; if (!m) return;
     const f = Core.best(M, S, m, null, 'miss');
     // 옥상(전직의 장소)에서만: 조건을 채운 학과는 '이 학과로 전직하기', 모자라면 몇 개 더 필요한지(2026-12-05 선생님 요청)
-    const onRoof = /^#\/(roof|ending)/.test(location.hash), canJob = !!(f.tot && !f.missing), isJob = !!(G.char && G.char.j === m.id);
+    const onRoof = /^#\/(roof|ending)/.test(location.hash), canJob = !!((f.tot || f.free) && !f.missing), isJob = !!(G.char && G.char.j === m.id);
     const jobRow = !onRoof ? '' : isJob ? `<p class="jc-here">${ic('crown', '#b87d12')} 지금 이 학과로 전직해 있어요 · <b>${esc(jobTitle(m))}</b></p>`
       : canJob ? `<button class="pxbtn jc-go" type="button" data-act="jobchange">${ic('sparkles', '#1a1230')} 이 학과로 전직하기!</button>`
       : `<p class="note">${f.tot ? `스킬 ${f.missing}개를 더 익히면 이 학과로 전직할 수 있어요. 지금은 전직 목표로 정해 둘 수 있어요.` : '이 학과는 아직 전직 조건(권장과목 안내)이 없어요.'}</p>`;
     sheet(`<h2>${ic(m.ic, '#24407a', 'x2')} ${esc(m.n)}</h2>
-      <div class="chips"><span class="chip tag f-${esc(m.f)}">${esc(FIELD[m.f] || m.f)}</span><span class="chip">${f.missing ? `스킬 ${f.missing}개 더 필요` : f.tot ? '지금 스킬로 전직 가능' : ''}</span></div>
+      <div class="chips"><span class="chip tag f-${esc(m.f)}">${esc(FIELD[m.f] || m.f)}</span><span class="chip">${f.missing ? `스킬 ${f.missing}개 더 필요` : f.free ? '스킬 조건 없음' : f.tot ? '지금 스킬로 전직 가능' : ''}</span></div>
       <p>${esc(m.d || '학과 소개 준비 중이에요.')}</p>
+      ${f.free && f.r.note ? `<p class="note">${ic('info-circle', '#24407a', 'sm')} ${esc(f.r.note)}</p>` : ''}
       ${careerHTML(m, 5, '#5c2a0c', false)}
       ${jobRow}
       <div class="acts"><a class="pxbtn${onRoof && canJob && !isJob ? ' plain' : ''}" href="#/goal/${encodeURIComponent(m.id)}">${ic('route', '#1a1230')} 노선도·진로 보기</a><button class="pxbtn ${G.target === m.id ? 'green' : 'plain'}" type="button" data-act="settarget">${G.target === m.id ? '★ 전직 목표' : '전직 목표로 정하기'}</button>${back ? `<button class="pxbtn plain" type="button" data-act="mback">${esc(back.label)}</button>` : ''}</div>
@@ -712,7 +713,7 @@
     const nodes = ms.map((m, i) => {
       const f = Core.best(M, S, m, H, 'miss');
       return `<button type="button" class="rn mj ${isOpenFit(f) ? 'open' : ''} ${twoLine(m.n, 'w') ? 'l2w' : ''} ${twoLine(m.n, 'n') ? 'l2n' : ''}" data-pick="${esc(m.id)}" aria-pressed="${sel === m}" style="${posVars(Lw, Ln, i)};--d:${150 + i * 45}ms">
-        ${ic(m.ic, '#1a1230', 'sm')}<span class="rn-n">${wbrName(m.n)}</span><small>${G.target === m.id ? '★ 목표' : !f.tot ? '' : f.missing ? `${f.missing}과목 더` : '열림!'}</small></button>`;
+        ${ic(m.ic, '#1a1230', 'sm')}<span class="rn-n">${wbrName(m.n)}</span><small>${G.target === m.id ? '★ 목표' : f.free ? '조건 없음' : !f.tot ? '' : f.missing ? `${f.missing}과목 더` : '열림!'}</small></button>`;
     }).join('');
     return `${tabs}<div class="radial lv-m${anim}" id="rtree" style="--arw:${Lw.W}/${Lw.H};--arn:${Ln.W}/${Ln.H};--fxw:${Fw.pts[fi][0]}%;--fyw:${Fw.pts[fi][1]}%;--fxn:${Fn.pts[fi][0]}%;--fyn:${Fn.pts[fi][1]}%">${svg(treeLines(Lw, Ln, 150, 45))}
       <button type="button" class="rn c" data-fld="" style="--fc:${FCOL[fo] || '#ffe08a'}" aria-label="${esc(FIELD[fo] || fo)} · 계열 모두 보기로 돌아가기"><span class="rn-n">${esc(FIELD[fo] || fo)}</span><small>◀ 계열 모두</small></button>${nodes}</div>`;
@@ -746,12 +747,11 @@
       ${careerHTML(m, 8, '#24407a', true)}
       <p class="src">${srcLine(m)}<br>과목 이름과 진로는 대학마다 조금씩 달라요.</p>`;
   }
-  // 학과 정보 출처 한 줄: '초안(Claude 작성) · 커리어넷 수학과(seq=298) 확인 2026-12-04' → 읽기 쉬운 말로(바로가기 링크는 넣지 않음)
+  // 학과 정보 출처 한 줄(2026-12-10 대학 공식 자료로 바꿈): '대학 공식 학과정보(어디가) · 전남대학교 전기공학과/조선대학교 전기공학과 · 확인 2026-12-10'
+  // → 읽기 쉬운 말로(바로가기 링크는 넣지 않음)
   function srcLine(m) {
-    const cn = /커리어넷 (.+?)\(seq=\d+\) 확인 (\d{4}-\d{2}-\d{2})/.exec(m.src || '');
-    const add = / 보탬 (\d{4}-\d{2}-\d{2})/.exec(m.src || '');
-    return (cn ? `출처: 커리어넷(한국직업능력연구원) ‘${esc(cn[1])}’ 학과정보를 바탕으로 짧게 다시 썼어요 · 확인 ${cn[2]}` : `학과 정보: ${esc(m.src || '초안')}`)
-      + (cn && add ? `<br>졸업 후 하는 일·일하는 곳은 커리어넷 목록보다 넓게 더 보탰어요(초안) · ${add[1]}` : '')
+    const ad = /^대학 공식 학과정보\(어디가\) · (.+) · 확인 (\d{4}-\d{2}-\d{2})$/.exec(String(m.src || '').trim());
+    return (ad ? `출처: 대학이 대입정보포털 ‘어디가’에 올린 학과정보(${esc(ad[1].split('/').join(', '))})의 교육목표·교육과정·졸업 후 진로를 바탕으로 쉬운 말로 다시 썼어요 · 확인 ${ad[2]}` : `학과 정보: ${esc(m.src || '초안')}`)
       + (M.jobDesc && Object.keys(M.jobDesc).length ? '<br>직업마다 붙은 한 줄 설명은 이해를 돕는 짧은 안내(초안)예요.' : '');
   }
   function vGoal() {
@@ -766,7 +766,7 @@
       const isOpen = G.q ? hits > 0 : G.gOpen === fd;
       return `<details class="fgrp" data-fgrp="${esc(fd)}" ${isOpen ? 'open' : ''} ${G.q && !hits ? 'hidden' : ''}>
         <summary><span class="fg-n">${esc(FIELD[fd] || fd)}</span><span class="fg-tags">${my === fd ? '<i class="tg me">내 계열</i>' : ''}${tgt && tgt.f === fd ? '<i class="tg tg-t">★ 목표</i>' : ''}<small>학과 ${ms.length}개${openN ? ` · <b>열림 ${openN}</b>` : ''}</small></span></summary>
-        <div class="mgrid">${ms.map((m, i) => { const f = fits[i]; return `<button type="button" class="mt ${!f.missing && f.tot ? 'open' : ''}" data-pick="${esc(m.id)}" aria-pressed="${sel === m}" ${G.q && !qHit(m) ? 'hidden' : ''}><span class="top">${ic(m.ic, '#1a1230')}${esc(m.n)}</span><small>${G.target === m.id ? '★ 목표 · ' : ''}${!f.tot ? '' : f.missing ? `${f.missing}과목 더` : '열림!'}</small></button>`; }).join('')}</div></details>`;
+        <div class="mgrid">${ms.map((m, i) => { const f = fits[i]; return `<button type="button" class="mt ${!f.missing && f.tot ? 'open' : ''}" data-pick="${esc(m.id)}" aria-pressed="${sel === m}" ${G.q && !qHit(m) ? 'hidden' : ''}><span class="top">${ic(m.ic, '#1a1230')}${esc(m.n)}</span><small>${G.target === m.id ? '★ 목표 · ' : ''}${f.free ? '조건 없음' : !f.tot ? '' : f.missing ? `${f.missing}과목 더` : '열림!'}</small></button>`; }).join('')}</div></details>`;
     }).join('');
     return `<section class="win" id="treeWin"><div class="tw-h"><h2>${ic('target', '#ffe08a')} 학과 고르기</h2>
         <div class="rtabs vtog" role="group" aria-label="보기 방식"><button type="button" data-gview="tree" aria-pressed="${G.gView !== 'list'}">${ic('sitemap', '#fdf8ea', 'sm')} 나무로 보기</button><button type="button" data-gview="list" aria-pressed="${G.gView === 'list'}">${ic('list', '#fdf8ea', 'sm')} 목록으로 보기</button></div></div>
@@ -799,13 +799,13 @@
     return `<div class="rt-h"><h2>${ic(m.ic, '#24407a', 'x2')} ${esc(m.n)} 노선도</h2><button class="pxbtn plain sm" type="button" data-act="up">▲ 학과 다시 고르기</button></div>
       <p class="note" style="margin-top:0">${esc(m.d)}</p>
       ${m.rules.length > 1 ? `<div class="rtabs">${m.rules.map((r, i) => `<button type="button" data-ri="${i}" aria-pressed="${i === ri}">${esc(ruleName(r))}</button>`).join('')}</div>` : ''}
-      <ol class="line">${stops}</ol>
+      ${f.free ? `<div class="box info">${ic('info-circle', '#24407a', 'sm')} ${esc(f.r.note || '이 기준에는 꼭 익혀야 할 스킬이 없어요.')} 어떤 스킬을 익혀도 이 학과로 전직할 수 있어요.</div>` : `<ol class="line">${stops}</ol>`}
       ${f.fixedOk.length ? `<div class="box ok">${ic('circle-check', '#0e4a2a', 'sm')} 학교 지정 과목으로 이미 충족: ${f.fixedOk.map(esc).join(', ')}</div>` : ''}
       ${f.nof.map(g => `<div class="box ${g.got >= g.n ? 'ok' : 'warn'}">조건: ${esc(g.label)} · 지금 ${Math.min(g.got, g.n)}/${g.n}</div>`).join('')}
       ${f.off.length ? `<div class="box warn">우리 학교에 없는 과목: ${f.off.map(esc).join(', ')} → 공동 교육과정·온라인학교를 담임 선생님과 알아봐요(3·4층 소강의실에 적어 둘 수 있어요).</div>` : ''}
       ${f.missCore.some(x => x.late) ? `<div class="box warn">지난 학기에만 열렸던 과목: ${f.missCore.filter(x => x.late).map(x => esc(x.c)).join(', ')}</div>` : ''}
       ${warns.map(w => `<div class="box warn">${w.kind === 'core' ? `블록 ${esc(w.b.id)}(${w.s.name})에 필요한 과목이 ${w.n}개인데 ${w.b.pick}개만 고를 수 있어요. 담임 선생님과 우선순위를 정해요.` : `블록 ${esc(w.b.id)}(${w.s.name})는 ${w.b.pick}칸이라 권장 과목까지 다 담을 수 없어요. 핵심부터 담아요.`}</div>`).join('')}
-      ${f.r.ex ? `<div class="box info">${/커리어넷/.test(f.r.u) ? '이 학과는 대학 공식 권장과목 자료가 아직 없어 커리어넷의 관련 선택 과목(2022 개정, 우리 학교에 있는 과목만)을 예시로 보여 줘요. ‘3과목 이상’은 길을 보여 주려고 정한 게임 기준이고, 대학이 정한 기준이 아니에요.' : '이 학과는 공식 권장과목이 없어 연계 추천 예시로 보여 줘요.'}</div>` : ''}
+      ${f.r.ex ? '<div class="box info">이 학과는 공식 권장과목이 없어 연계 추천 예시로 보여 줘요.</div>' : ''}
       <div class="box info">${ic('map-2', '#24407a', 'sm')} 노선도는 길 안내예요. 스킬은 층마다 교실을 찾아가 직접 익혀요. 과목을 누르면 그 스킬을 익히는 교실이 나와요.${G.target === m.id ? '' : ' 전직 목표로 정하면 교실에서 필요한 스킬에 ‘목표’ 표시가 붙어요.'}</div>
       <div class="row" style="margin-top:14px">
         <button class="pxbtn ${G.target === m.id && G.ri === ri ? 'green' : 'plain'}" type="button" data-act="target">${G.target === m.id && G.ri === ri ? '★ 전직 목표' : '전직 목표로 정하기'}</button>
