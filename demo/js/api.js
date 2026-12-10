@@ -6,8 +6,8 @@
   'use strict';
   const CFG = window.CONFIG || {};
   const DEMO = !CFG.api || /[?&]demo\b/.test(location.search);
-  // 우편함(편지 넣기·패치노트 읽기)만은 체험판도 데이터 창구로 보낸다(2026-12-10). 체험판 config.js는 api를 비우고 mail에 주소를 둔다
-  const MAIL = CFG.mail || CFG.api || '';
+  // 우편함(편지 넣기·패치노트 읽기)은 따로 있는 우편함 창구로 보낸다(선생님 개인 계정, 2026-12-10). 체험판도 이 주소만은 그대로 쓴다
+  const MAIL = CFG.mail || '';
   const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }, del: k => { try { localStorage.removeItem(k); } catch (e) {} } };
 
   class ApiError extends Error { constructor(msg, code, extra) { super(msg); this.code = code || ''; Object.assign(this, extra || {}); } }

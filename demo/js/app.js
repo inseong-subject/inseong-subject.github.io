@@ -778,7 +778,7 @@
   document.addEventListener('click', e => { const b = e.target.closest('[data-srcs]'); if (!b || !M) return; e.preventDefault(); e.stopPropagation(); sheet(vSources(), null, 'srcs-sheet'); }, true);
 
   /* ───────── 우편함(2026-12-10 선생님: 체험판을 담임 선생님들께 보내 의견을 모아 패치) ─────────
-   * 편지 쓰기 → 데이터 창구 mail(자료 시트 '우편함' 탭에 한 줄) / 바뀐 점 → 데이터 창구 notes('패치노트' 탭)
+   * 편지 쓰기 → 우편함 창구 mail / 바뀐 점 → 우편함 창구 notes. 우편함 창구는 선생님 개인 계정의 '인성 과목선택 가이드 우편함' 시트(선생님만 엶, gas-mail/)
    * 보이는 곳: 체험판은 첫 화면·학생 화면·교사 화면, 학생 사이트는 교사 화면에만(학생에게는 안 보임) */
   const MAIL_KIND = () => [['바꿔 주세요', ic('bulb', '#24407a', 'sm'), '이렇게 바뀌면 좋겠어요'], ['이상해요(오류)', ic('bug', '#24407a', 'sm'), '안 되거나 이상하게 돼요'],
     ['좋았어요', ic('heart', '#24407a', 'sm'), '좋았던 점'], ['그 밖에', ic('message-circle', '#24407a', 'sm'), '하고 싶은 말']];
