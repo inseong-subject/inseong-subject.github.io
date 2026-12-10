@@ -6,16 +6,18 @@
   'use strict';
   const CFG = window.CONFIG || {};
   const DEMO = !CFG.api || /[?&]demo\b/.test(location.search);
+  // 우편함(편지 넣기·패치노트 읽기)만은 체험판도 데이터 창구로 보낸다(2026-12-10). 체험판 config.js는 api를 비우고 mail에 주소를 둔다
+  const MAIL = CFG.mail || CFG.api || '';
   const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }, del: k => { try { localStorage.removeItem(k); } catch (e) {} } };
 
   class ApiError extends Error { constructor(msg, code, extra) { super(msg); this.code = code || ''; Object.assign(this, extra || {}); } }
 
-  async function post(action, payload, tries = 3, keep = false) {
+  async function post(action, payload, tries = 3, keep = false, url = CFG.api) {
     let lastErr;
     for (let i = 0; i < tries; i++) {
       try {
         // keep: 화면을 닫는 순간의 저장도 끝까지 가게(keepalive)
-        const r = await fetch(CFG.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ a: action }, payload || {})), keepalive: keep });
+        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ a: action }, payload || {})), keepalive: keep });
         if (!r.ok) throw new ApiError('서버 응답이 이상해요(' + r.status + ')', 'http');
         let j; try { j = await r.json(); } catch (e) { throw new ApiError('서버가 잠시 바빠요. 조금 뒤에 다시 해 주세요.', 'http'); }   // 구글 오류 화면이 대신 온 경우
         if (!j.ok) throw new ApiError(j.error || '알 수 없는 오류', j.code, j);
@@ -145,6 +147,10 @@
     staffLogin: async code => { const r = await call('staffLogin', { code }); API.staffToken = r.token; return r; },
     staff: (a, p) => call(a, Object.assign({ token: API.staffToken }, p || {})),
     staffToken: '',
+    MAILBOX: !!MAIL,
+    // 편지는 한 번만 보낸다(응답이 끊겨도 다시 보내면 두 통이 될 수 있어서)
+    mail: body => MAIL ? post('mail', body, 1, false, MAIL) : Promise.reject(new ApiError('우편함 주소가 없어요', 'nomail')),
+    notes: () => MAIL ? post('notes', {}, 2, false, MAIL) : Promise.resolve({ notes: [] }),
     logout() { token = ''; API.staffToken = ''; },
   };
   window.API = API;

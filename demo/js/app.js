@@ -158,7 +158,7 @@
   /* ───────── 로그인 ───────── */
   async function loginFlow(g, { fast = false } = {}) {
     showScreen('hat'); $('#banner').hidden = true; scene.clear();
-    $('#hatFoot').innerHTML = `<span>${API.DEMO ? '체험 모드(들어올 때마다 처음부터) — 학번 <b>10101</b> · 코드 <b>123456</b> (2학년 2학기 변경 체험: <b>20101</b>)' : '학번과 비밀 코드로 들어와요'}</span><button class="link" type="button" id="toStaff">선생님이신가요? 교사 코드로 들어가기</button>`;
+    $('#hatFoot').innerHTML = `<span>${API.DEMO ? '체험 모드(들어올 때마다 처음부터) — 학번 <b>10101</b> · 코드 <b>123456</b> (2학년 2학기 변경 체험: <b>20101</b>)' : '학번과 비밀 코드로 들어와요'}</span>${API.DEMO && API.MAILBOX ? `<button class="link" type="button" data-mail>${ic('mailbox', '#24407a', 'sm')} 우편함 · 바뀐 점</button>` : ''}<button class="link" type="button" id="toStaff">선생님이신가요? 교사 코드로 들어가기</button>`;
     $('#toStaff').onclick = () => { location.hash = '#/staff'; };
     setMode('sleep');
     if (!BOOT) {
@@ -776,6 +776,116 @@
       <p class="src">권장과목은 지원 자격이 아니라 평가 참고예요. 대학 발표는 해마다 바뀔 수 있으니, 지원하기 전에 꼭 대학 입학처 안내를 확인해요.</p>`;
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-srcs]'); if (!b || !M) return; e.preventDefault(); e.stopPropagation(); sheet(vSources(), null, 'srcs-sheet'); }, true);
+
+  /* ───────── 우편함(2026-12-10 선생님: 체험판을 담임 선생님들께 보내 의견을 모아 패치) ─────────
+   * 편지 쓰기 → 데이터 창구 mail(자료 시트 '우편함' 탭에 한 줄) / 바뀐 점 → 데이터 창구 notes('패치노트' 탭)
+   * 보이는 곳: 체험판은 첫 화면·학생 화면·교사 화면, 학생 사이트는 교사 화면에만(학생에게는 안 보임) */
+  const MAIL_KIND = () => [['바꿔 주세요', ic('bulb', '#24407a', 'sm'), '이렇게 바뀌면 좋겠어요'], ['이상해요(오류)', ic('bug', '#24407a', 'sm'), '안 되거나 이상하게 돼요'],
+    ['좋았어요', ic('heart', '#24407a', 'sm'), '좋았던 점'], ['그 밖에', ic('message-circle', '#24407a', 'sm'), '하고 싶은 말']];
+  const MAIL_MAX = 1500;
+  let mailTab = 'write', notesCache = null, mailWhereNow = '';
+  const mailDraft = () => API.LS.get('iq-mail', {});
+  function mailCid() { let c = API.LS.get('iq-mail-cid', ''); if (!c) { c = Math.random().toString(36).slice(2, 12); API.LS.set('iq-mail-cid', c); } return c; }
+  function mailWhere() {
+    let w;
+    if (!$('#staff').hidden) { const t = document.querySelector('#staffTabs [aria-current]'); w = '교사 화면 · ' + (t ? t.textContent.trim() : '들어가기'); }
+    else if (!$('#game').hidden) {
+      const k = (location.hash.match(/^#\/(\w+)(?:\/(\d+))?/) || []);
+      const N = { map: '학교 지도', stage: '스킬북', char: '캐릭터', goal: '전직 안내', credits: '모험 기록', floor: `학교 ${k[2] || ''}층`, roof: '옥상', ending: '제출서', gate: '정문' };
+      w = '학생 화면 · ' + (N[k[1]] || k[1] || '처음');
+    } else w = '첫 화면';
+    const h = !$('#sheet').hidden && !$('#sheetBody .mailbox') && $('#sheetBody h2');
+    if (h) w += ' › ' + h.textContent.replace(/\s+/g, ' ').trim().slice(0, 30);
+    return w;
+  }
+  const mailDevice = () => Core.deviceText(navigator.userAgent, innerWidth, innerHeight, matchMedia('(pointer:coarse)').matches);
+  function mailHTML() {
+    const col = '#24407a', d = mailDraft();
+    const seg = `<div class="mail-seg" role="tablist" aria-label="우편함"><button type="button" role="tab" data-mtab="write" aria-selected="${mailTab === 'write'}">${ic('mail', mailTab === 'write' ? '#ffffff' : col, 'sm')} 편지 쓰기</button><button type="button" role="tab" data-mtab="notes" aria-selected="${mailTab === 'notes'}">${ic('clipboard-list', mailTab === 'notes' ? '#ffffff' : col, 'sm')} 바뀐 점(패치노트)</button></div>`;
+    const head = `<h2>${ic('mailbox', col, 'x2')} 우편함 <small>만든 사람에게 보내는 편지</small></h2>${seg}`;
+    if (mailTab === 'notes') return `<div class="mailbox">${head}<p class="mlead">보내 주신 의견으로 바뀐 점이에요. ‘우편 ○번’은 그 번호 편지의 의견으로 고쳤다는 뜻이에요.</p><div id="notesBox"></div></div>`;
+    if (mailTab === 'done') {
+      const no = API.LS.get('iq-mail-sent', []).slice(-1)[0];
+      return `<div class="mailbox">${head}<div class="mail-done"><p class="big">${ic('mailbox', '#5c2a0c', 'x2')} 우체통에 넣었어요!</p><p>우편 번호 <b>${esc(no)}번</b></p>
+        <p class="note">고마워요. ‘바뀐 점’에 <b>우편 ${esc(no)}번</b>이 보이면 이 편지의 의견으로 고친 거예요.</p>
+        <div class="acts"><button class="pxbtn plain" type="button" data-mtab="write">편지 더 쓰기</button><button class="pxbtn plain" type="button" data-mtab="notes">바뀐 점 보기</button></div></div></div>`;
+    }
+    const body = String(d.body || '');
+    return `<div class="mailbox">${head}
+      <p class="mlead">써 보니 불편한 점, 바뀌면 좋을 점, 좋았던 점을 보내 주세요. 모아서 고친 뒤 ‘바뀐 점’에 알려 드려요.</p>
+      <form id="mailForm" class="mailf" novalidate>
+        <fieldset class="mkinds"><legend>무엇에 대한 편지인가요?</legend><div class="opts">${MAIL_KIND().map(([k, icon, sub]) => `<button type="button" data-kind="${esc(k)}" aria-pressed="${(d.kind || '바꿔 주세요') === k}">${icon}<b>${esc(k)}</b><small>${esc(sub)}</small></button>`).join('')}</div></fieldset>
+        <fieldset class="mstars"><legend>이 게임은 별 몇 개? <small>(골라도 되고 안 골라도 돼요)</small></legend><div class="opts">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-star="${n}" aria-label="별 ${n}개" aria-pressed="${+d.star === n}" class="${n <= (+d.star || 0) ? 'on' : ''}">★</button>`).join('')}<span class="mstar-t" id="mailStarT">${d.star ? `별 ${d.star}개` : ''}</span></div></fieldset>
+        <label class="mlabel" for="mailBody">하고 싶은 말</label>
+        <textarea id="mailBody" maxlength="${MAIL_MAX}" rows="6" placeholder="예) 휴대폰에서 3층 교실 이름이 겹쳐 보여요. / 전직 안내에 ○○학과도 있으면 좋겠어요.">${esc(body)}</textarea>
+        <div class="mcount"><span id="mailN">${body.length}</span>/${MAIL_MAX}</div>
+        <label class="mlabel" for="mailFrom">보낸 사람 <small>(써도 되고 안 써도 돼요)</small></label>
+        <input id="mailFrom" class="mtxt" maxlength="40" autocomplete="off" placeholder="예) 2학년 3반 담임" value="${esc(d.from || '')}">
+        <p class="note">학생 이름·학번 같은 개인정보는 적지 말아 주세요.<br>함께 가는 것: 지금 보던 화면(<b>${esc(mailWhereNow)}</b>), 기기(<b>${esc(mailDevice())}</b>)</p>
+        <p class="merr" id="mailErr" role="alert" hidden></p>
+        <div class="acts"><button class="pxbtn" type="submit" id="mailSend">${ic('send', '#1a1230')} 우체통에 넣기</button></div>
+      </form></div>`;
+  }
+  function openMail(tab) {
+    if (tab) mailTab = tab;
+    if (!$('#sheetBody .mailbox') || $('#sheet').hidden) mailWhereNow = mailWhere();
+    sheet(mailHTML(), null, 'mail-sheet');
+    if (mailTab === 'notes') loadNotes();
+  }
+  async function loadNotes() {
+    const box = () => $('#notesBox'), col = '#24407a';
+    if (!box()) return;
+    if (!notesCache) {
+      box().innerHTML = '<p class="note">바뀐 점을 불러오는 중…</p>';
+      try { notesCache = (await API.notes()).notes || []; }
+      catch (e) { if (box()) box().innerHTML = `<p class="note">바뀐 점을 불러오지 못했어요. 인터넷 연결을 확인해 주세요. (${esc(e.message)})</p><button class="pxbtn plain sm" type="button" data-mtab="notes">다시 불러오기</button>`; return; }
+    }
+    if (!box()) return;
+    const mine = new Set(API.LS.get('iq-mail-sent', []).map(Number)), G = Core.noteGroups(notesCache);
+    box().innerHTML = G.length ? G.map(g => `<h3 class="mh">${ic('calendar', col, 'sm')} ${esc(g.d)}</h3><ul class="jdesc notes">${g.items.map(n => `<li><b>${esc(n.t)}</b>${n.m.length
+      ? `<span>${n.m.some(x => mine.has(x)) ? '<em class="mine">★ 내 편지</em> ' : ''}우편 ${n.m.join('·')}번 의견으로 고쳤어요</span>` : n.raw ? `<span>${esc(n.raw)}</span>` : ''}</li>`).join('')}</ul>`).join('')
+      : '<p class="note">아직 적힌 바뀐 점이 없어요.</p>';
+  }
+  function mailSave() {
+    const f = $('#mailForm'); if (!f) return;
+    const d = mailDraft(), k = f.querySelector('[data-kind][aria-pressed="true"]'), s = f.querySelector('[data-star][aria-pressed="true"]');
+    API.LS.set('iq-mail', { kind: k ? k.dataset.kind : d.kind, star: s ? +s.dataset.star : 0, body: $('#mailBody').value, from: $('#mailFrom').value });
+  }
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-mail]')) { e.preventDefault(); e.stopPropagation(); notesCache = null; openMail('write'); return; }
+    if (!e.target.closest('#sheetBody .mailbox')) return;
+    const t = e.target.closest('[data-mtab]');
+    if (t) { e.preventDefault(); e.stopPropagation(); mailSave(); if (t.dataset.mtab === 'notes' && t.closest('#notesBox')) notesCache = null; openMail(t.dataset.mtab); return; }
+    const k = e.target.closest('[data-kind]');
+    if (k) { e.preventDefault(); k.parentNode.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-pressed', b === k)); mailSave(); return; }
+    const s = e.target.closest('[data-star]');
+    if (s) {
+      e.preventDefault(); const was = s.getAttribute('aria-pressed') === 'true', n = was ? 0 : +s.dataset.star;
+      s.parentNode.querySelectorAll('[data-star]').forEach(b => { b.setAttribute('aria-pressed', +b.dataset.star === n); b.classList.toggle('on', +b.dataset.star <= n); });
+      $('#mailStarT').textContent = n ? `별 ${n}개` : ''; mailSave();
+    }
+  }, true);
+  document.addEventListener('input', e => { if (!e.target.closest('#mailForm')) return; if (e.target.id === 'mailBody') $('#mailN').textContent = e.target.value.length; mailSave(); });
+  document.addEventListener('submit', async e => {
+    if (e.target.id !== 'mailForm') return;
+    e.preventDefault(); mailSave();
+    const d = mailDraft(), err = $('#mailErr'), btn = $('#mailSend');
+    if (String(d.body || '').replace(/\s/g, '').length < 2) { err.textContent = '하고 싶은 말을 적어 주세요.'; err.hidden = false; $('#mailBody').focus(); return; }
+    btn.disabled = true; err.hidden = true; btn.lastChild.textContent = ' 보내는 중…';
+    try {
+      const r = await API.mail({ kind: d.kind || '바꿔 주세요', star: d.star || '', body: d.body, from: d.from || '', site: API.DEMO ? '체험판' : '학생 사이트', where: mailWhereNow, device: mailDevice(), cid: mailCid() });
+      API.LS.set('iq-mail-sent', API.LS.get('iq-mail-sent', []).concat(r.no).slice(-50));
+      API.LS.set('iq-mail', { kind: d.kind, from: d.from });   // 보낸 사람은 다음 편지에도 남김
+      if ($('#mailForm')) openMail('done');
+      toast(`우체통에 넣었어요 · 우편 ${r.no}번`);
+    } catch (x) {
+      if (!$('#mailForm')) return;
+      err.textContent = x.message || '보내지 못했어요. 조금 뒤에 다시 해 주세요.'; err.hidden = false;
+      btn.disabled = false; btn.lastChild.textContent = ' 우체통에 넣기';
+    }
+  });
+  // 우편함 단추 보이기: 체험판은 어디서나, 학생 사이트는 교사 화면에서만
+  document.querySelectorAll('.tb-mail').forEach(b => { b.hidden = !(API.MAILBOX && (API.DEMO || b.closest('#staff'))); b.innerHTML = `${ic('mail', '#ffe08a', 'sm')}<span>우편함</span>`; Pixel.hydrate(b); });
   function vGoal() {
     const H = Core.hadMap(M, S);
     const sel = G.goalSel && M.byId[G.goalSel] ? M.byId[G.goalSel] : null;

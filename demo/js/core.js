@@ -480,8 +480,30 @@
     };
   }
 
+  // 우편함(2026-12-10): 패치노트 줄 [{d:날짜, t:바뀐 것, m:반영한 우편}] → 날짜별 묶음(새 날짜가 위, 같은 날은 시트 순서)
+  const mailNos = s => [...new Set((String(s == null ? '' : s).match(/\d+/g) || []).map(Number))].sort((a, b) => a - b);
+  function noteGroups(list) {
+    const key = d => { const m = String(d).match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/); return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : ''; };   // 날짜 꼴이 아니면 맨 아래로
+    const g = new Map();
+    (list || []).forEach(n => {
+      const t = String(n && n.t || '').trim(); if (!t) return;
+      const d = String(n.d || '').trim() || '날짜 없음';
+      if (!g.has(d)) g.set(d, []);
+      g.get(d).push({ t, m: mailNos(n.m), raw: String(n.m == null ? '' : n.m).trim() });
+    });
+    return [...g.entries()].map(([d, items]) => ({ d, k: key(d), items })).sort((a, b) => (b.k > a.k) - (b.k < a.k)).map(({ d, items }) => ({ d, items }));
+  }
+  // 편지에 함께 보내는 기기 한 줄: '휴대폰 390×844 · Android · 삼성 인터넷'(이름·주소 같은 것은 없음)
+  function deviceText(ua, w, h, touch) {
+    ua = String(ua || '');
+    const os = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touch) ? 'iOS' : /Android/.test(ua) ? 'Android' : /CrOS/.test(ua) ? '크롬북' : /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'Mac' : '';
+    const br = /SamsungBrowser/.test(ua) ? '삼성 인터넷' : /Whale/.test(ua) ? '웨일' : /NAVER|KAKAOTALK/.test(ua) ? (/KAKAOTALK/.test(ua) ? '카카오톡 안' : '네이버 앱') : /Edg\//.test(ua) ? '엣지' : /Firefox|FxiOS/.test(ua) ? '파이어폭스' : /CriOS|Chrome\//.test(ua) ? '크롬' : /Safari\//.test(ua) ? '사파리' : '';
+    const kind = touch ? (Math.min(w, h) < 600 ? '휴대폰' : '태블릿') : '컴퓨터';
+    return [`${kind} ${w}×${h}`, os, br].filter(Boolean).join(' · ');
+  }
+
   const Core = { SEMS, semName, schoolYear, semIdx, semKey, BASIC, parseCSV, toObjects, buildModel, makeState, isOpen, blockOf, picksIn, picksOfBlock, semCourses, hadMap, has, preOk, canPick, toggle, prune,
-    fit, best, ranking, ending, routePicks, routeWarnings, credits, creditOf, stageState, emptySlots, toSems, fromSems, diffSems, checkPlan, offered, list, cleanJoint, jointText, parseJoint, jointCredits, sources };
+    fit, best, ranking, ending, routePicks, routeWarnings, credits, creditOf, stageState, emptySlots, toSems, fromSems, diffSems, checkPlan, offered, list, cleanJoint, jointText, parseJoint, jointCredits, sources, noteGroups, mailNos, deviceText };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core;
   else root.Core = Core;
 })(typeof window !== 'undefined' ? window : globalThis);

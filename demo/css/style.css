@@ -554,3 +554,32 @@ button.chip{cursor:pointer;min-height:44px}
 /* 자료 출처 모음(2026-12-10) */
 .srcs-btn{display:inline-flex;align-items:center;gap:6px;font-size:14px;padding:6px 0}
 .jdesc.srcs span+span{margin-top:2px;color:var(--muted);font-size:13px}
+/* 우편함(2026-12-10) */
+.tb-mail{display:inline-flex;align-items:center;gap:6px}
+.tb-mail[hidden]{display:none}
+.mail-seg{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 12px}
+.mail-seg button{font:inherit;font-size:15px;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 12px;background:#fffdf4;color:var(--ink);border:0;box-shadow:0 0 0 2px #cfc4a4;cursor:pointer}
+.mail-seg button[aria-selected="true"]{background:var(--navy);color:#fff;box-shadow:0 0 0 2px var(--navy)}
+.mailf fieldset{border:0;margin:10px 0 0;padding:0;min-width:0}
+.mailf legend,.mlabel{display:block;margin:12px 0 6px;font-size:15px;color:#7a4f36}
+.mailf legend small,.mlabel small{font-size:13px;color:#6b5a3a}
+.mkinds .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mkinds button{font:inherit;display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:6px;text-align:left;min-height:52px;padding:6px 10px;background:#fffdf4;color:var(--ink);border:0;box-shadow:0 0 0 2px #cfc4a4;cursor:pointer}
+.mkinds button b{font-weight:400;font-size:16px;color:var(--navy)}
+.mkinds button small{grid-column:2;font-size:13px;color:#6b5a3a}
+.mkinds button[aria-pressed="true"]{background:#e6ecff;box-shadow:0 0 0 3px var(--navy)}
+.mstars .opts{display:flex;align-items:center;gap:2px;flex-wrap:wrap}
+.mstars button{font:inherit;font-size:30px;line-height:1;min-width:44px;min-height:44px;padding:0;background:none;border:0;color:#cfc4a4;cursor:pointer}
+.mstars button.on{color:#e09a00}
+.mstar-t{font-size:14px;color:#6b5a3a;margin-left:6px}
+.mailf textarea,.mtxt{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:16px;line-height:1.5;padding:10px 12px;background:#fffdf4;color:var(--ink);border:0;box-shadow:0 0 0 2px #cfc4a4;border-radius:0}
+.mailf textarea{min-height:140px;resize:vertical}
+.mtxt{min-height:44px}
+.mailf textarea:focus,.mtxt:focus{outline:3px solid var(--navy);outline-offset:0}
+.mcount{text-align:right;font-size:13px;color:#6b5a3a;margin-top:4px}
+.merr{color:#a0400d;margin:8px 0 0}
+.mail-done{text-align:center;padding:12px 0}
+.mail-done .big{display:flex;align-items:center;justify-content:center;gap:8px;font-size:22px;color:#5c2a0c;margin:8px 0}
+.mail-done .acts{justify-content:center}
+.jdesc.notes em.mine{font-style:normal;color:#a0400d}
+
