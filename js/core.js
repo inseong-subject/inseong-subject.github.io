@@ -92,7 +92,7 @@
     const majors = [], byId = {};
     (d.majors || []).forEach(r => {
       const id = (r['학과ID'] || '').trim(); if (!id) return;
-      const m = { id, n: r['학과명'] || id, f: r['계열'] || '기타', ic: r['아이콘'] || 'school', d: r['한줄소개'] || '', s: list(r['대학에서배우는것']), j: list(r['졸업후']), fit: r['이런학생'] || '', cn: r['커리어넷학과코드'] || '', src: r['출처'] || '', rules: [] };
+      const m = { id, n: r['학과명'] || id, f: r['계열'] || '기타', ic: r['아이콘'] || 'school', d: r['한줄소개'] || '', s: list(r['대학에서배우는것']), j: list(r['졸업후']), fit: r['이런학생'] || '', src: r['출처'] || '', rules: [] };
       // 학과 정보(노선도 옆 칸): 주요교과목 '과목:설명/…', 관련직업·관련자격 '/', 진출분야 '기업:…|연구:…|공공:…'
       m.cs = list(r['주요교과목']).map(x => { const i = x.indexOf(':'); return i < 0 ? { n: x, d: '' } : { n: x.slice(0, i).trim(), d: x.slice(i + 1).trim() }; }).filter(x => x.n);
       m.jobs = list(r['관련직업']); m.certs = list(r['관련자격']);
@@ -102,7 +102,7 @@
     (d.rules || []).forEach(r => {
       const id = (r['학과ID'] || '').trim(); if (!id) return;
       let m = byId[id];
-      if (!m) { m = byId[id] = { id, n: r['학과명'] || id, f: '기타', ic: 'school', d: '', s: [], j: [], fit: '', cn: '', src: '', cs: [], jobs: [], certs: [], paths: {}, rules: [] }; majors.push(m); }
+      if (!m) { m = byId[id] = { id, n: r['학과명'] || id, f: '기타', ic: 'school', d: '', s: [], j: [], fit: '', src: '', cs: [], jobs: [], certs: [], paths: {}, rules: [] }; majors.push(m); }
       const u = r['기준대학'] || '', y = String(r['연도'] || ''), kind = (r['구분'] || '').trim();
       let rule = m.rules.find(x => x.u === u && x.y === y);
       if (!rule) m.rules.push(rule = { u, y, ex: true, core: [], rec: [], nof: [], src: r['출처'] || '' });
@@ -111,11 +111,16 @@
       else if (kind === '권장') { rule.rec.push(...list(r['과목'])); rule.ex = false; }
       else if (kind === '핵심') { rule.core.push(...list(r['과목'])); rule.ex = false; }
       else if (kind === '추천') rule.core.push(...list(r['과목']));
+      // 없음: 대학이 권장과목을 따로 정하지 않았거나(예: 중앙대 인문계열) 발표 자료를 아직 못 찾은 학과(2026-12-10).
+      // 과목 칸은 학생에게 보여 줄 안내 글. 고를 스킬 조건이 없으므로 어떤 스킬로도 전직할 수 있고, 엔딩(열린 길)에는 넣지 않는다.
+      else if (kind === '없음') { rule.free = true; rule.note = String(r['과목'] || '').trim(); rule.ex = false; }
     });
-    // 기준 이름에 '예시'가 있으면(커리어넷 예시 등) 공식 기준이 아님. 공식 기준을 앞에, 예시를 뒤에
+    // 기준 이름에 '예시'가 있으면 공식 기준이 아님. 공식 기준을 앞에, 예시를 뒤에
     majors.forEach(m => { m.rules.forEach(r => { if (/예시/.test(r.u)) r.ex = true; }); m.rules.sort((a, b) => a.ex - b.ex); });
     const std = Object.assign({}, DEFAULT_STD, opt.std || {});
-    return { year, stages, st, C, PRE, NEXT, offer, fixedAt, majors: majors.filter(m => m.rules.length), allMajors: majors, byId, std, problems };
+    // 직업설명 탭: 직업명 → 한 줄 설명(학과 소개의 '졸업 후 하는 일', 2026-12-07)
+    const jobDesc = {}; (d.jobs || []).forEach(r => { const n = String(r['직업명'] || '').trim(), t = String(r['한줄설명'] || '').trim(); if (n && t) jobDesc[n] = t; });
+    return { year, stages, st, C, PRE, NEXT, offer, fixedAt, majors: majors.filter(m => m.rules.length), allMajors: majors, byId, std, problems, jobDesc };
   }
 
   /* ───── 학생 상태 ───── */
@@ -210,6 +215,7 @@
   function fit(M, S, m, ri, H) {
     H = H || hadMap(M, S);
     const r = m.rules[ri] || m.rules[0];
+    if (r.free) return { r, ri: m.rules.indexOf(r), pts: 0, tot: 0, pct: 0, core: [], rec: [], nof: [], fixedOk: [], off: [], missing: 0, missCore: [], ch: 0, rh: 0, free: true };
     let pts = 0, tot = 0;
     const core = [], rec = [], nof = [], fixedOk = [], off = [];
     const item = (c, w, arr) => {
@@ -332,24 +338,29 @@
   // 학기·학년·교과별 학점. got = 지금 장착(또는 들은) 학점, planned = 편성표대로 다 채웠을 때 학점
   function credits(M, S) {
     const sems = {}, grades = { 1: { got: 0, planned: 0 }, 2: { got: 0, planned: 0 }, 3: { got: 0, planned: 0 } }, byGroup = {};
+    const byType = {};   // 과목 유형(공통·일반·진로·융합)별 학점(2026-12-08 선생님: 고를 때·제출서에서 보이게)
     let basic = 0, basicPlannedMax = 0;
-    const addG = (g, cr) => { byGroup[g || '기타'] = (byGroup[g || '기타'] || 0) + cr; if (BASIC.includes(g)) basic += cr; };
+    const addT = (t, cr) => { byType[t || '기타'] = (byType[t || '기타'] || 0) + cr; };
+    const addG = (c, cr) => { const x = M.C[c] || {}, g = x.g; byGroup[g || '기타'] = (byGroup[g || '기타'] || 0) + cr; if (BASIC.includes(g)) basic += cr; addT(x.t, cr); };
     for (const s of M.stages) {
       const sc = semCourses(M, S, s.key);
       let got = 0, assumed = 0, empty = 0;
       const rows = [];
       if (sc.record) {
-        s.fixed.forEach(x => { got += x.cr; addG((M.C[x.c] || {}).g, x.cr); rows.push({ c: x.c, cr: x.cr, kind: 'fixed' }); });
-        sc.chosen.forEach(c => { const cr = creditOf(M, s.key, c); got += cr; addG((M.C[c] || {}).g, cr); rows.push({ c, cr, kind: 'record' }); });
+        s.fixed.forEach(x => { got += x.cr; addG(x.c, x.cr); rows.push({ c: x.c, cr: x.cr, kind: 'fixed' }); });
+        sc.chosen.forEach(c => { const cr = creditOf(M, s.key, c); got += cr; addG(c, cr); rows.push({ c, cr, kind: 'record' }); });
       } else {
-        s.fixed.forEach(x => { got += x.cr; addG((M.C[x.c] || {}).g, x.cr); rows.push({ c: x.c, cr: x.cr, kind: 'fixed' }); });
+        s.fixed.forEach(x => { got += x.cr; addG(x.c, x.cr); rows.push({ c: x.c, cr: x.cr, kind: 'fixed' }); });
         if (!isOpen(S, s.key)) {               // 잠긴 학기, 기록 없음: 블록은 정원만큼 들었다고 본다(과목은 모름)
-          s.blocks.forEach(b => { assumed += b.pick * b.cr; byGroup['(선택, 기록 없음)'] = (byGroup['(선택, 기록 없음)'] || 0) + b.pick * b.cr; });
+          s.blocks.forEach(b => {
+            assumed += b.pick * b.cr; byGroup['(선택, 기록 없음)'] = (byGroup['(선택, 기록 없음)'] || 0) + b.pick * b.cr;
+            const ts = new Set(b.items.map(c => (M.C[c] || {}).t)); addT(ts.size === 1 ? [...ts][0] : '기록 없음', b.pick * b.cr);   // 블록 과목이 모두 같은 유형이면 그 유형(1학년 교양 블록 = 일반)
+          });
           got += assumed;
         } else {
           s.blocks.forEach(b => {
             const p = picksOfBlock(S, b);
-            p.forEach(c => { got += b.cr; addG((M.C[c] || {}).g, b.cr); rows.push({ c, cr: b.cr, kind: 'pick', b: b.id }); });
+            p.forEach(c => { got += b.cr; addG(c, b.cr); rows.push({ c, cr: b.cr, kind: 'pick', b: b.id }); });
             empty += b.pick - p.length;
           });
         }
@@ -367,7 +378,7 @@
       });
     }
     const got = SEMS.reduce((a, k) => a + sems[k].got, 0), planned = SEMS.reduce((a, k) => a + sems[k].planned, 0);
-    return { sems, grades, byGroup, total: { got, planned }, basic: { got: basic, max: M.std.basicMax, over: basic > M.std.basicMax, canReach: basic + basicPlannedMax }, std: M.std };
+    return { sems, grades, byGroup, byType, total: { got, planned }, basic: { got: basic, max: M.std.basicMax, over: basic > M.std.basicMax, canReach: basic + basicPlannedMax }, std: M.std };
   }
 
   /* ───── 진행 상태 ───── */
@@ -437,8 +448,62 @@
     return { warn, total, sems: cr.sems };
   }
 
+  // 자료 출처 모음(2026-12-10 선생님: 공식 출처를 게임에 — 링크 없이 모음 화면만).
+  // 시트의 출처 칸에서 그대로 모으므로 시트를 고치면 화면도 따라 바뀐다.
+  //  · 권장과목 출처: '<기관> 「<문서 이름>」(<발표>) <모집단위> · 원문 확인 <날짜>' 꼴이면 문서별로 묶는다
+  //  · 학과 출처: '대학 공식 학과정보(어디가) · <대학 모집단위>/… · 확인 <날짜>' → 대학별 학과 수
+  function sources(M) {
+    const DOC = /^(\S+) 「(.+?)」\(([^)]*)\)/, AD = /^대학 공식 학과정보\(어디가\) · (.+) · 확인 (\d{4}-\d{2}-\d{2})$/;
+    const docs = new Map(), none = [], ruleOther = new Map();
+    M.majors.forEach(m => m.rules.forEach(r => {
+      const d = DOC.exec(String(r.src || '').trim());
+      if (d) {
+        const k = d[1] + '|' + d[2];
+        if (!docs.has(k)) docs.set(k, { org: d[1], title: d[2], pub: d[3], majors: [] });
+        const e = docs.get(k); if (!e.majors.includes(m.n)) e.majors.push(m.n);
+      } else if (r.free && !r.y) { if (!none.includes(m.n)) none.push(m.n); }
+      else if (r.src) { const t = String(r.src).trim(); ruleOther.set(t, (ruleOther.get(t) || []).concat(m.n)); }
+    }));
+    const unis = new Map(), majorOther = []; let adN = 0, adDate = '';
+    (M.allMajors || M.majors).forEach(m => {
+      const a = AD.exec(String(m.src || '').trim());
+      if (!a) { if (m.src) majorOther.push(m.n); return; }
+      adN++; if (a[2] > adDate) adDate = a[2];
+      new Set(a[1].split('/').map(u => u.trim().split(/\s+/)[0]).filter(Boolean)).forEach(u => unis.set(u, (unis.get(u) || 0) + 1));
+    });
+    const cs = new Map(); Object.values(M.C).forEach(c => { const t = String(c.src || '').trim() || '출처 없음'; cs.set(t, (cs.get(t) || 0) + 1); });
+    return {
+      docs: [...docs.values()].sort((x, y) => y.majors.length - x.majors.length || x.org.localeCompare(y.org, 'ko')),
+      none, ruleOther: [...ruleOther.entries()].map(([src, majors]) => ({ src, majors: [...new Set(majors)] })),
+      adiga: { n: adN, date: adDate, unis: [...unis.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], 'ko')) }, majorOther,
+      courses: [...cs.entries()].sort((x, y) => y[1] - x[1]), year: M.year, jobs: Object.keys(M.jobDesc || {}).length
+    };
+  }
+
+  // 우편함(2026-12-10): 패치노트 줄 [{d:날짜, t:바뀐 것, m:반영한 우편}] → 날짜별 묶음(새 날짜가 위, 같은 날은 시트 순서)
+  const mailNos = s => [...new Set((String(s == null ? '' : s).match(/\d+/g) || []).map(Number))].sort((a, b) => a - b);
+  function noteGroups(list) {
+    const key = d => { const m = String(d).match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/); return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : ''; };   // 날짜 꼴이 아니면 맨 아래로
+    const g = new Map();
+    (list || []).forEach(n => {
+      const t = String(n && n.t || '').trim(); if (!t) return;
+      const d = String(n.d || '').trim() || '날짜 없음';
+      if (!g.has(d)) g.set(d, []);
+      g.get(d).push({ t, m: mailNos(n.m), raw: String(n.m == null ? '' : n.m).trim() });
+    });
+    return [...g.entries()].map(([d, items]) => ({ d, k: key(d), items })).sort((a, b) => (b.k > a.k) - (b.k < a.k)).map(({ d, items }) => ({ d, items }));
+  }
+  // 편지에 함께 보내는 기기 한 줄: '휴대폰 390×844 · Android · 삼성 인터넷'(이름·주소 같은 것은 없음)
+  function deviceText(ua, w, h, touch) {
+    ua = String(ua || '');
+    const os = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touch) ? 'iOS' : /Android/.test(ua) ? 'Android' : /CrOS/.test(ua) ? '크롬북' : /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'Mac' : '';
+    const br = /SamsungBrowser/.test(ua) ? '삼성 인터넷' : /Whale/.test(ua) ? '웨일' : /NAVER|KAKAOTALK/.test(ua) ? (/KAKAOTALK/.test(ua) ? '카카오톡 안' : '네이버 앱') : /Edg\//.test(ua) ? '엣지' : /Firefox|FxiOS/.test(ua) ? '파이어폭스' : /CriOS|Chrome\//.test(ua) ? '크롬' : /Safari\//.test(ua) ? '사파리' : '';
+    const kind = touch ? (Math.min(w, h) < 600 ? '휴대폰' : '태블릿') : '컴퓨터';
+    return [`${kind} ${w}×${h}`, os, br].filter(Boolean).join(' · ');
+  }
+
   const Core = { SEMS, semName, schoolYear, semIdx, semKey, BASIC, parseCSV, toObjects, buildModel, makeState, isOpen, blockOf, picksIn, picksOfBlock, semCourses, hadMap, has, preOk, canPick, toggle, prune,
-    fit, best, ranking, ending, routePicks, routeWarnings, credits, creditOf, stageState, emptySlots, toSems, fromSems, diffSems, checkPlan, offered, list, cleanJoint, jointText, parseJoint, jointCredits };
+    fit, best, ranking, ending, routePicks, routeWarnings, credits, creditOf, stageState, emptySlots, toSems, fromSems, diffSems, checkPlan, offered, list, cleanJoint, jointText, parseJoint, jointCredits, sources, noteGroups, mailNos, deviceText };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core;
   else root.Core = Core;
 })(typeof window !== 'undefined' ? window : globalThis);

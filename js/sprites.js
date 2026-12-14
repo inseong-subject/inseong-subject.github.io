@@ -191,16 +191,45 @@
     if (it === 'pointer') { rect(14, 9, 14, 18, '#7a4f36'); put(14, 8, '#fdf8ea'); put(14, 7, '#fdf8ea'); put(15, 12, O); }
   }
 
+  /* ───── 전직 망토(옥상에서 학과로 전직하면, 2026-12-05): 전직한 학과 계열 색 + 금색 단, 가슴에 금 배지 ───── */
+  const GOLD = { y: '#ffe08a', g: '#f0b429', d: '#b9821c' };
+  const capeCol = k => { const C = CLASSES[k] || CLASSES['']; return { c: C.t, d: shade(C.t) }; };
+  function shade(hex) { const n = parseInt(hex.slice(1), 16), f = v => Math.round(v * 0.68).toString(16).padStart(2, '0'); return '#' + f(n >> 16) + f((n >> 8) & 255) + f(n & 255); }
+  function capeBack(g, K, dir, f, walk) {   // 몸보다 먼저(뒤에) 그림. 아래로 갈수록 넓게 퍼짐
+    const { put, rect } = g, sw = walk ? [0, 1, 0, 1][f] : 0;
+    if (dir === 'side') {
+      for (let r = 12; r <= 21; r++) { const x0 = 3 - Math.floor((r - 12) / 3) - (r > 16 ? sw : 0); rect(x0 + 1, r, 5, r, r % 4 === 1 ? K.d : K.c); put(x0, r, O); }
+      rect(1 - sw, 22, 4, 22, GOLD.g); put(0 - sw, 22, O); rect(1 - sw, 23, 4, 23, O);
+      return;
+    }
+    for (let r = 12; r <= 21; r++) { const w = Math.floor((r - 12) / 3.4); const a = 3 - w, b = 12 + w; rect(a + 1, r, b - 1, r, K.c); put(a + 1, r, K.d); put(b - 1, r, K.d); put(a, r, O); put(b, r, O); }
+    rect(1, 22, 14, 22, GOLD.g); put(0, 22, O); put(15, 22, O); rect(1, 23, 14, 23, O);
+    put(2, 10, K.d); put(2, 11, K.c); put(3, 11, K.c); put(13, 10, K.d); put(13, 11, K.c); put(12, 11, K.c);   // 세운 깃
+  }
+  function capeFront(g, K, dir, pose) {   // 몸 위에 그리는 것: 어깨를 덮는 망토·고정 장식·가슴 배지(앞), 등을 덮는 망토(뒤)
+    const { put, rect } = g;
+    if (dir === 'front') {
+      if (pose !== 'cheer') { rect(2, 13, 3, 14, K.c); rect(12, 13, 13, 14, K.c); put(3, 14, K.d); put(12, 14, K.d); put(2, 15, K.d); put(13, 15, K.d); }
+      put(4, 12, GOLD.g); put(11, 12, GOLD.g); put(4, 14, GOLD.y); put(5, 14, GOLD.g); put(4, 15, GOLD.g); put(5, 15, GOLD.d); }
+    else if (dir === 'back') {
+      for (let r = 12; r <= 21; r++) { const w = Math.floor((r - 12) / 3.4), a = 3 - w, b = 12 + w; rect(a + 1, r, b - 1, r, K.c); put(a, r, O); put(b, r, O); if (r > 13) put(7 + (r % 2), r, K.d); }
+      rect(1, 22, 14, 22, GOLD.g); put(0, 22, O); put(15, 22, O); rect(1, 23, 14, 23, O); rect(4, 12, 11, 12, K.d);
+    } else put(8, 12, GOLD.g);
+  }
+
   /* ───── 학생 한 장면 ───── */
   const CACHE = new Map();
-  // o: { look, cls, dir: front|side|back, pose: idle|walk|bow|cheer, f: 0~3 }
+  // o: { look, cls, dir: front|side|back, pose: idle|walk|bow|cheer, f: 0~3, cape: 전직한 학과의 계열(없으면 망토 없음) }
   function student(o) {
-    const key = JSON.stringify([o.look, o.cls, o.dir, o.pose, o.f]);
+    const cape = o.cape == null ? null : String(o.cape);
+    const key = JSON.stringify([o.look, o.cls, o.dir, o.pose, o.f, cape]);
     if (CACHE.has(key)) return CACHE.get(key);
     const L = lookOf(o.look), P = L.P, C = CLASSES[o.cls] || CLASSES[''], dir = o.dir || 'front', pose = o.pose || 'idle', f = o.f || 0;
     const U = Object.assign({}, C, { a: UNI.a, A: UNI.A, b: UNI.b, x: C.t, p: L.pants, hem: UNI.a, chest: 'uniform' });
-    const g = grid(16, 24);
+    const g = grid(16, 24), K = cape == null ? null : capeCol(cape);
+    if (K && dir !== 'back') capeBack(g, K, dir, f, pose === 'walk');
     body(g, U, f, dir, pose);
+    if (K) capeFront(g, K, dir, pose);
     const hy = pose === 'bow' ? 2 : 0;
     head(g, P, hy, dir, pose === 'bow' || pose === 'cheer' ? (pose === 'cheer' ? 'cheer' : 'happy') : '');
     if (dir !== 'back') headwear(g, C, hy, dir);
@@ -266,7 +295,8 @@
 
   /* ───── 작은 학생(건물 지도 위) 8×12 ───── */
   function mini(o) {
-    const key = 'M' + JSON.stringify([o.look, o.cls, o.dir, o.f]); if (CACHE.has(key)) return CACHE.get(key);
+    const cape = o.cape == null ? null : String(o.cape);
+    const key = 'M' + JSON.stringify([o.look, o.cls, o.dir, o.f, cape]); if (CACHE.has(key)) return CACHE.get(key);
     const L = lookOf(o.look), P = L.P, C0 = CLASSES[o.cls] || CLASSES[''], g = grid(8, 12), { put, rect } = g, f = o.f || 0;
     const C = { a: UNI.a, x: C0.t, p: L.pants };
     rect(2, 0, 5, 0, O); rect(1, 1, 6, 1, P.h); put(0, 1, O); put(7, 1, O);
@@ -278,6 +308,11 @@
     const l = f % 2 ? 1 : 0;
     rect(1, 9, 2, 10 - l, C.p); rect(5, 9, 6, 10 - (f === 3 ? 1 : 0), C.p); rect(1, 11 - l, 2, 11 - l, O); rect(5, 11 - (f === 3 ? 1 : 0), 6, 11 - (f === 3 ? 1 : 0), O);
     put(0, 9, O); put(3, 9, O); put(4, 9, O); put(7, 9, O);
+    if (cape != null) {   // 전직 망토: 양옆으로 늘어진 계열 색 + 금 단(뒤에서 보면 등을 덮음)
+      const K = capeCol(cape);
+      if (o.dir === 'back') { rect(1, 6, 6, 9, K.c); rect(1, 6, 6, 6, K.d); rect(1, 10, 6, 10, GOLD.g); put(0, 10, O); put(7, 10, O); }
+      else { for (let r = 6; r <= 9; r++) { put(0, r, K.c); put(7, r, K.c); } put(0, 10, GOLD.g); put(7, 10, GOLD.g); put(1, 6, GOLD.g); put(6, 6, GOLD.g); }
+    }
     const cv = g.canvas(); CACHE.set(key, cv); return cv;
   }
 

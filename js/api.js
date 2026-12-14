@@ -6,16 +6,18 @@
   'use strict';
   const CFG = window.CONFIG || {};
   const DEMO = !CFG.api || /[?&]demo\b/.test(location.search);
+  // 우편함(편지 넣기·패치노트 읽기)은 따로 있는 우편함 창구로 보낸다(선생님 개인 계정, 2026-12-10). 체험판도 이 주소만은 그대로 쓴다
+  const MAIL = CFG.mail || '';
   const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }, del: k => { try { localStorage.removeItem(k); } catch (e) {} } };
 
   class ApiError extends Error { constructor(msg, code, extra) { super(msg); this.code = code || ''; Object.assign(this, extra || {}); } }
 
-  async function post(action, payload, tries = 3, keep = false) {
+  async function post(action, payload, tries = 3, keep = false, url = CFG.api) {
     let lastErr;
     for (let i = 0; i < tries; i++) {
       try {
         // keep: 화면을 닫는 순간의 저장도 끝까지 가게(keepalive)
-        const r = await fetch(CFG.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ a: action }, payload || {})), keepalive: keep });
+        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ a: action }, payload || {})), keepalive: keep });
         if (!r.ok) throw new ApiError('서버 응답이 이상해요(' + r.status + ')', 'http');
         let j; try { j = await r.json(); } catch (e) { throw new ApiError('서버가 잠시 바빠요. 조금 뒤에 다시 해 주세요.', 'http'); }   // 구글 오류 화면이 대신 온 경우
         if (!j.ok) throw new ApiError(j.error || '알 수 없는 오류', j.code, j);
@@ -33,7 +35,7 @@
   const Demo = (() => {
     let seed = null;
     const getSeed = async () => seed || (seed = await (await fetch('data/seed.json', { cache: 'no-cache' })).json());
-    const settings = () => Object.assign({ 학년도: 2026, 회차: '1차 선택', 시작: '', 마감: '', 고정학기: '', 교과기준: 174, 기초상한: 81, 창체: 18 }, LS.get('iq-demo-settings', {}));
+    const settings = () => Object.assign({ 학년도: 2026, 회차: '1차 선택', 고정학기: '', 교과기준: 174, 기초상한: 81, 창체: 18 }, LS.get('iq-demo-settings', {}));
     const pad = n => String(n).padStart(2, '0');
     // 가짜 명렬: 1학년 1·2반 12명씩 + 2학년 1반 6명(변경 회차 체험). 이름은 모두 '체험학생'
     function roster() {
@@ -46,17 +48,19 @@
     const save = s => LS.set('iq-demo', s);
     // 가짜 반 학생들의 제출(처음 한 번 만듦)
     async function fakeSubs() {
-      const s = store(); if (s.fake) return s;
+      const s = store(); if (s.fake >= 4) return s;   // 2: 전직 학과가 든 가짜 제출(2026-12-05), 3·4: 빈 칸 없이 다 채운 제출(담임 확인서 체험, 2026-12-07)로 한 번 다시 만듦
       const sd = await getSeed(), M = Core.buildModel(sd, { year: 2026 });
       roster().forEach((r, i) => {
         if (r.번호 % 4 === 0 || r.학번 === '10101' || r.학번 === '20101') return;
         const m = M.majors[(r.반 * 7 + r.번호 * 5) % M.majors.length];
         const T = Core.makeState(M, {});
         T.picks = Core.routePicks(M, T, m, 0).picks;
+        // 남은 칸은 블록 안에서 학생마다 다른 순서로 채움(실제 낸 제출처럼 빈 칸 없이). 국·수·영은 뒤로 미뤄 기준(81학점)을 넘지 않게
+        M.stages.forEach(st => { if (Core.isOpen(T, st.key)) st.blocks.forEach(b => { const n = b.items.length; const order = b.items.map((_, j) => b.items[(j + r.번호 * 3) % n]).sort((x, y) => Core.BASIC.includes((M.C[x] || {}).g) - Core.BASIC.includes((M.C[y] || {}).g)); for (let j = 0; j < n && Core.picksOfBlock(T, b).length < b.pick; j++) { const c = order[j]; if (Core.canPick(M, T, st.key, c).ok) T.picks.add(`${st.key}|${c}`); } }); });
         const day = `2026-12-0${(r.번호 % 3) + 1}T${pad(9 + r.번호 % 8)}:${pad((r.번호 * 13) % 60)}:00`;
-        s.subs[r.학번] = [{ 회차: '1차 선택', at: day, sems: Core.toSems(M, T), top: m.n, char: { c: m.f, l: r.번호 % 4, g: 1 }, joint: r.번호 % 5 === 1 ? '3학년 1학기 인공지능 기초(3)' : '' }];
+        s.subs[r.학번] = [{ 회차: '1차 선택', at: day, sems: Core.toSems(M, T), top: m.n, char: Object.assign({ c: m.f, l: r.번호 % 4, g: 1 }, r.번호 % 3 ? { j: m.id } : {}), joint: r.번호 % 5 === 1 ? '3학년 1학기 인공지능 기초(3)' : '' }];
       });
-      s.fake = 1; save(s); return s;
+      s.fake = 4; save(s); return s;
     }
     const tokens = { student: null, staff: null };
     async function call(a, p) {
@@ -70,13 +74,16 @@
         tokens.student = r.학번;
         const s = await fakeSubs();
         const change = r.학년 === 2;                        // 2학년 체험학생 = 2학년 2학기부터 다시 고르는 회차
-        const subs = s.subs[r.학번] || [];
         const round = change ? '2학년 2학기 변경' : st.회차;
+        // 체험 모드는 점검용이라 들어올 때마다 처음부터(캐릭터 만들기 → 정문 → 2층): 이 학생이 체험하며 남긴 저장을 지우고
+        // 지난 제출(가짜 반 친구 것 포함)은 학생 화면에 넘기지 않는다. 제출 기록은 교사 화면 체험용으로 그대로 둔다.
+        // 2학년 변경 체험의 '지난번에 낸 것'(prev)은 그 회차가 시작하는 모습이라 그대로 넘긴다.
+        delete s.prog[r.학번]; save(s); LS.del(`iq-prog-${r.학번}-${round || ''}`);
         const taken = change ? { '2-1': ['문학', '대수', '영어Ⅰ', '스포츠 생활1', '물리학', '화학', '생명과학', '사회와 문화', '정보', '논리와 사고', '인간과 철학'] } : {};
         return { ok: true, token: 'demo', me: { 학번: r.학번, 이름: r.이름, 학년: r.학년, 반: r.반, 번호: r.번호, 입학년도: change ? 2026 : r.입학년도 },
-          progress: (s.prog[r.학번] || {})[round] || null, last: subs.filter(x => x.회차 === round).pop() || null,
+          progress: null, last: null,
           prev: change ? { 회차: '1차 선택', sems: { '2-1': taken['2-1'].slice(4), '2-2': ['물질과 에너지', '세포와 물질대사', '기하', '역학과 에너지', '데이터 과학', '인간과 심리', '논술'], '3-1': ['화학 반응의 세계', '생물의 유전', '미적분Ⅱ', '전자기와 양자', '경제', '심화 영어'] } } : null,
-          taken, round, openFrom: change ? '2-2' : '2-1', open: true, settings: st };
+          taken, round, openFrom: change ? '2-2' : '2-1', settings: st };
       }
       if (a === 'save' || a === 'submit') {
         const id = tokens.student; if (!id) throw new ApiError('다시 들어와 주세요', 'token');
@@ -140,6 +147,10 @@
     staffLogin: async code => { const r = await call('staffLogin', { code }); API.staffToken = r.token; return r; },
     staff: (a, p) => call(a, Object.assign({ token: API.staffToken }, p || {})),
     staffToken: '',
+    MAILBOX: !!MAIL,
+    // 편지는 한 번만 보낸다(응답이 끊겨도 다시 보내면 두 통이 될 수 있어서)
+    mail: body => MAIL ? post('mail', body, 1, false, MAIL) : Promise.reject(new ApiError('우편함 주소가 없어요', 'nomail')),
+    notes: () => MAIL ? post('notes', {}, 2, false, MAIL) : Promise.resolve({ notes: [] }),
     logout() { token = ''; API.staffToken = ''; },
   };
   window.API = API;
